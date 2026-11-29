@@ -7,15 +7,69 @@ import axios from 'axios'
 // The API is search-based rather than a random-word API, so random initial
 // syllables are used to obtain a varied set of dictionary entries.
 const KOREAN_DICTIONARY_API_URL = 'https://krdict.korean.go.kr/api/search'
-const REQUEST_TIMEOUT_MS = 5000
+const REQUEST_TIMEOUT_MS = 20000
 const MAX_RANDOM_ATTEMPTS = 8
+const RANDOM_SEARCH_SEEDS = [
+  '가',
+  '나',
+  '다',
+  '라',
+  '마',
+  '바',
+  '사',
+  '아',
+  '자',
+  '차',
+  '카',
+  '타',
+  '파',
+  '하',
+  '고',
+  '노',
+  '도',
+  '로',
+  '모',
+  '보',
+  '소',
+  '오',
+  '조',
+  '초',
+  '코',
+  '토',
+  '포',
+  '호',
+  '기',
+  '니',
+  '디',
+  '리',
+  '미',
+  '비',
+  '시',
+  '이',
+  '지',
+  '치',
+  '키',
+  '티',
+  '피',
+  '히',
+  '구',
+  '누',
+  '두',
+  '루',
+  '무',
+  '부',
+  '수',
+  '우',
+  '주',
+  '추',
+  '쿠',
+  '투',
+  '푸',
+  '후',
+] as const
 
 const apiKey = process.env.REACT_APP_KOREAN_DICTIONARY_API_KEY
-// Vercel serves the bundled `api/korean-dictionary.ts` function at this path
-// in production. A custom URL remains available for other deployments.
-const proxyUrl =
-  process.env.REACT_APP_KOREAN_DICTIONARY_PROXY_URL ||
-  (process.env.NODE_ENV === 'production' ? '/api/korean-dictionary' : undefined)
+const proxyUrl = process.env.REACT_APP_KOREAN_DICTIONARY_PROXY_URL
 
 type KoreanDictionaryItem = {
   word: string
@@ -83,15 +137,16 @@ const searchKoreanDictionary = async (query: string, num = 10) => {
   return parseDictionaryResponse(response.data)
 }
 
-const randomHangulSyllable = () =>
-  String.fromCharCode(0xac00 + Math.floor(Math.random() * 11172))
+const randomSearchSeed = () =>
+  RANDOM_SEARCH_SEEDS[Math.floor(Math.random() * RANDOM_SEARCH_SEEDS.length)]
 
 // Returns a random-looking dictionary headword containing exactly `length`
 // Hangul syllables. The API has no random endpoint, so this samples searches
-// starting from random syllables and chooses one matching result at random.
+// using common syllables (rather than every possible Unicode syllable) and
+// chooses one matching result at random.
 export const getRandomKoreanWord = async (length: number) => {
   for (let attempt = 0; attempt < MAX_RANDOM_ATTEMPTS; attempt += 1) {
-    const entries = await searchKoreanDictionary(randomHangulSyllable(), 100)
+    const entries = await searchKoreanDictionary(randomSearchSeed(), 100)
     const candidates = entries.filter(
       ({ word }) => isHangulWord(word) && Array.from(word).length === length
     )
