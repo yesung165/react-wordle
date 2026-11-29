@@ -10,6 +10,7 @@ import Div100vh from 'react-div-100vh'
 import { AlertContainer } from './components/alerts/AlertContainer'
 import { Grid } from './components/grid/Grid'
 import { Keyboard } from './components/keyboard/Keyboard'
+import { KoreanMode } from './components/korean/KoreanMode'
 import { DatePickerModal } from './components/modals/DatePickerModal'
 import { InfoModal } from './components/modals/InfoModal'
 import { MigrateStatsModal } from './components/modals/MigrateStatsModal'
@@ -55,6 +56,7 @@ import {
 } from './lib/words'
 
 const CHALLENGE_WORD_LENGTHS = [3, 5, 7]
+const CHALLENGE_DIFFICULTIES = [1, 3, 5] as const
 const CHALLENGE_WINS_PER_STAGE = 3
 const CHALLENGE_LIVES = 10
 
@@ -110,11 +112,18 @@ function App() {
     | 'timeAttack'
     | 'wordLength'
     | 'challenge'
+    | 'korean'
   const [gameMode, setGameMode] = useState<GameMode>('title')
   const [activeSolution, setActiveSolution] = useState(solution)
   const [countdown, setCountdown] = useState('')
   const [timeRemaining, setTimeRemaining] = useState(60000)
   const [isTimerRunning, setIsTimerRunning] = useState(false)
+  const [challengeElapsedMs, setChallengeElapsedMs] = useState(0)
+  const [challengeStartedAt, setChallengeStartedAt] = useState<number | null>(
+    null
+  )
+  const [isChallengeStopwatchRunning, setIsChallengeStopwatchRunning] =
+    useState(false)
   // word length mode state
   const [isWordLengthMenuOpen, setIsWordLengthMenuOpen] = useState(false) // length menu showing on title screen
   const [wordLength, setWordLength] = useState(5) // length the player picked
@@ -199,13 +208,23 @@ function App() {
   }, [isGameWon, isGameLost, showSuccessAlert, gameMode])
 
   useEffect(() => {
-    if (gameMode !== 'timeAttack' || !countdown) return
+    if ((gameMode !== 'timeAttack' && gameMode !== 'challenge') || !countdown)
+      return
     const delay = countdown === 'GO!' ? 500 : 1000
     const next = countdown === '2' ? '1' : countdown === '1' ? 'GO!' : ''
-    if (countdown === 'GO!') setIsTimerRunning(true)
-    const timeout = window.setTimeout(() => setCountdown(next), delay)
+    const timeout = window.setTimeout(() => {
+      if (countdown === 'GO!') {
+        if (gameMode === 'timeAttack') {
+          setIsTimerRunning(true)
+        } else {
+          setChallengeStartedAt(Date.now() - challengeElapsedMs)
+          setIsChallengeStopwatchRunning(true)
+        }
+      }
+      setCountdown(next)
+    }, delay)
     return () => window.clearTimeout(timeout)
-  }, [countdown, gameMode])
+  }, [countdown, gameMode, challengeElapsedMs])
 
   useEffect(() => {
     if (
@@ -224,6 +243,21 @@ function App() {
     }, 10)
     return () => window.clearInterval(interval)
   }, [isTimerRunning, gameMode, isGameWon, isGameLost])
+
+  useEffect(() => {
+    if (
+      gameMode !== 'challenge' ||
+      !isChallengeStopwatchRunning ||
+      challengeStartedAt === null
+    ) {
+      return
+    }
+
+    const interval = window.setInterval(() => {
+      setChallengeElapsedMs(Date.now() - challengeStartedAt)
+    }, 10)
+    return () => window.clearInterval(interval)
+  }, [gameMode, isChallengeStopwatchRunning, challengeStartedAt])
 
   const startOriginalMode = () => {
     setGameMode('original')
@@ -296,7 +330,10 @@ function App() {
     setGameMode('challenge')
 
     try {
-      const word = await getRandomLevelWord(CHALLENGE_WORD_LENGTHS[stage - 1])
+      const word = await getRandomLevelWord(
+        CHALLENGE_WORD_LENGTHS[stage - 1],
+        CHALLENGE_DIFFICULTIES[stage - 1]
+      )
       setActiveSolution(word)
     } catch (e) {
       console.log(e)
@@ -308,6 +345,10 @@ function App() {
 
   const startChallenge = () => {
     setChallengeLives(CHALLENGE_LIVES)
+    setChallengeElapsedMs(0)
+    setChallengeStartedAt(null)
+    setIsChallengeStopwatchRunning(false)
+    setCountdown('2')
     void loadChallengeStage(1, 0)
   }
 
@@ -317,12 +358,14 @@ function App() {
       setIsGameLost(true)
       return
     }
+    setCountdown('2')
     void loadChallengeStage(challengeStage, 0)
   }
 
   const returnToTitle = () => {
     setCountdown('')
     setIsTimerRunning(false)
+    setIsChallengeStopwatchRunning(false)
     setGameMode('title')
   }
 
@@ -334,6 +377,7 @@ function App() {
       !isGameLost &&
       !isChallengeTransitioning &&
       (gameMode !== 'timeAttack' || isTimerRunning) &&
+      (gameMode !== 'challenge' || isChallengeStopwatchRunning) &&
       // in word length mode, block typing until the answer has loaded
       ((gameMode !== 'wordLength' && gameMode !== 'challenge') ||
         activeSolution !== '') &&
@@ -349,6 +393,7 @@ function App() {
       isGameLost ||
       isChallengeTransitioning ||
       (gameMode === 'timeAttack' && !isTimerRunning) ||
+      (gameMode === 'challenge' && !isChallengeStopwatchRunning) ||
       isCheckingWord
     )
       return
@@ -363,6 +408,7 @@ function App() {
       isGameLost ||
       isChallengeTransitioning ||
       (gameMode === 'timeAttack' && !isTimerRunning) ||
+      (gameMode === 'challenge' && !isChallengeStopwatchRunning) ||
       isCheckingWord
     ) {
       return
@@ -425,6 +471,16 @@ function App() {
 
       if (winningWord) {
         if (gameMode === 'challenge') {
+          if (
+            challengeStage === CHALLENGE_WORD_LENGTHS.length &&
+            challengeWins + 1 === CHALLENGE_WINS_PER_STAGE
+          ) {
+            if (challengeStartedAt !== null) {
+              setChallengeElapsedMs(Date.now() - challengeStartedAt)
+            }
+            setChallengeStartedAt(null)
+            setIsChallengeStopwatchRunning(false)
+          }
           setIsChallengeTransitioning(true)
           window.setTimeout(() => {
             const nextWins = challengeWins + 1
@@ -448,6 +504,11 @@ function App() {
 
       if (guesses.length === MAX_CHALLENGES - 1) {
         if (gameMode === 'challenge') {
+          if (challengeStartedAt !== null) {
+            setChallengeElapsedMs(Date.now() - challengeStartedAt)
+          }
+          setChallengeStartedAt(null)
+          setIsChallengeStopwatchRunning(false)
           setIsChallengeTransitioning(true)
           window.setTimeout(() => {
             const remainingLives = challengeLives - 1
@@ -468,6 +529,10 @@ function App() {
         }
       }
     }
+  }
+
+  if (gameMode === 'korean') {
+    return <KoreanMode onReturnToTitle={returnToTitle} />
   }
 
   if (gameMode === 'title') {
@@ -506,6 +571,15 @@ function App() {
               <button onClick={startOriginalMode}>Original Mode</button>
               <button onClick={startTimeAttack}>Time Attack Mode</button>
               <button onClick={startChallenge}>Challenge Mode</button>
+              <button onClick={() => setGameMode('korean')}>
+                Korean Mode
+                <img
+                  alt=""
+                  aria-hidden="true"
+                  className="kr-flag-icon"
+                  src={`${process.env.PUBLIC_URL}/kr-flag.svg`}
+                />
+              </button>
               <button onClick={() => setIsWordLengthMenuOpen(true)}>
                 Word Length Mode
               </button>
@@ -533,6 +607,7 @@ function App() {
   })()
 
   const formattedTime = `${(timeRemaining / 1000).toFixed(3)}`
+  const formattedChallengeTime = `${(challengeElapsedMs / 1000).toFixed(3)}`
 
   return (
     <Div100vh>
@@ -551,30 +626,35 @@ function App() {
           </div>
         )}
         {gameMode === 'challenge' && (
-          <div className="challenge-status" aria-label="Challenge progress">
-            <div className="challenge-progress">
-              <BadgeCheckIcon className="h-5 w-5" />
-              <span>
-                Stage {challengeStage} · {challengeWins}/
-                {CHALLENGE_WINS_PER_STAGE}
-              </span>
+          <>
+            <div className="challenge-stopwatch" aria-label="Challenge time">
+              {countdown ? countdown : formattedChallengeTime}
             </div>
-            <div
-              className="challenge-hearts"
-              aria-label={`${challengeLives} lives remaining`}
-            >
-              {Array.from({ length: CHALLENGE_LIVES }, (_, index) => (
-                <HeartIcon
-                  key={index}
-                  className={`challenge-heart ${
-                    index < challengeLives
-                      ? 'challenge-heart-active'
-                      : 'challenge-heart-lost'
-                  }`}
-                />
-              ))}
+            <div className="challenge-status" aria-label="Challenge progress">
+              <div className="challenge-progress">
+                <BadgeCheckIcon className="h-5 w-5" />
+                <span>
+                  Stage {challengeStage} · {challengeWins}/
+                  {CHALLENGE_WINS_PER_STAGE}
+                </span>
+              </div>
+              <div
+                className="challenge-hearts"
+                aria-label={`${challengeLives} lives remaining`}
+              >
+                {Array.from({ length: CHALLENGE_LIVES }, (_, index) => (
+                  <HeartIcon
+                    key={index}
+                    className={`challenge-heart ${
+                      index < challengeLives
+                        ? 'challenge-heart-active'
+                        : 'challenge-heart-lost'
+                    }`}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          </>
         )}
         {/* word length mode: loading message, or an error with a retry link */}
         {(gameMode === 'wordLength' || gameMode === 'challenge') &&
@@ -728,6 +808,7 @@ function App() {
                       ? 'You cleared all three challenge stages!'
                       : 'You ran out of hearts.'}
                   </p>
+                  {isGameWon && <p>Time: {formattedChallengeTime}s</p>}
                   <button onClick={startChallenge}>Play Again</button>
                   <button onClick={returnToTitle}>Title</button>
                 </div>

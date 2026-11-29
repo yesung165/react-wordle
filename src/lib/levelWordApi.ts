@@ -6,11 +6,20 @@ const RANDOM_WORD_API_URL = 'https://random-word-api.herokuapp.com/word'
 const DICTIONARY_API_URL = 'https://api.dictionaryapi.dev/api/v2/entries/en/'
 const REQUEST_TIMEOUT_MS = 5000
 
+type WordDifficulty = 1 | 2 | 3 | 4 | 5
+
 // Returns a random uppercase answer of the given length.
 // Throws if the API can't be reached or returns an unusable response.
-export const getRandomLevelWord = async (length: number) => {
+export const getRandomLevelWord = async (
+  length: number,
+  difficulty?: WordDifficulty
+) => {
   const response = await axios.get<unknown>(RANDOM_WORD_API_URL, {
-    params: { number: 1, length },
+    params: {
+      number: 1,
+      length,
+      ...(difficulty === undefined ? {} : { diff: difficulty }),
+    },
     timeout: REQUEST_TIMEOUT_MS,
   })
   const data = response.data
