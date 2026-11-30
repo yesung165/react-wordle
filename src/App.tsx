@@ -119,7 +119,7 @@ function App() {
   const [isLoadingWord, setIsLoadingWord] = useState(false) // waiting for the API
   const [wordLoadError, setWordLoadError] = useState(false) // API request failed
   const [isCheckingWord, setIsCheckingWord] = useState(false) // waiting for the dictionary API
-  const [hasGivenUp, setHasGivenUp] = useState(false) // word length mode: player pressed give up
+  const [hasGivenUp, setHasGivenUp] = useState(false) // word length and time attack: player pressed give up
   const [challengeStage, setChallengeStage] = useState(1)
   const [challengeWins, setChallengeWins] = useState(0)
   const [challengeLives, setChallengeLives] = useState(CHALLENGE_LIVES)
@@ -306,6 +306,7 @@ function App() {
     setCurrentGuess('')
     setIsGameWon(false)
     setIsGameLost(false)
+    setHasGivenUp(false)
     setTimeRemaining(60000)
     setIsTimerRunning(false)
     setCountdown('2')
@@ -340,8 +341,8 @@ function App() {
     }
   }
 
-  // word length mode: end the game as a loss so the result card shows the answer
-  const giveUpWordLength = () => {
+  // word length and time attack: end the game as a loss so the result card shows the answer
+  const giveUp = () => {
     setHasGivenUp(true)
     setIsGameLost(true)
   }
@@ -813,8 +814,9 @@ function App() {
               )}
             </div>
           )}
-        {/* word length mode: give up and see the answer */}
-        {gameMode === 'wordLength' &&
+        {/* word length and time attack: give up and see the answer */}
+        {(gameMode === 'wordLength' ||
+          (gameMode === 'timeAttack' && isTimerRunning)) &&
           activeSolution &&
           !isGameWon &&
           !isGameLost &&
@@ -822,7 +824,7 @@ function App() {
             <div className="flex items-center justify-center">
               <button
                 className="rounded-md border border-gray-400 px-3 py-1 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
-                onClick={giveUpWordLength}
+                onClick={giveUp}
               >
                 Give Up
               </button>
@@ -910,6 +912,8 @@ function App() {
                 <h2>
                   {isGameWon
                     ? 'Congratulations!'
+                    : hasGivenUp
+                    ? 'You gave up'
                     : timeRemaining === 0
                     ? "Time's up!"
                     : 'Out of guesses!'}
