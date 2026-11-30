@@ -119,7 +119,7 @@ function App() {
   const [isLoadingWord, setIsLoadingWord] = useState(false) // waiting for the API
   const [wordLoadError, setWordLoadError] = useState(false) // API request failed
   const [isCheckingWord, setIsCheckingWord] = useState(false) // waiting for the dictionary API
-  const [hasGivenUp, setHasGivenUp] = useState(false) // word length and time attack: player pressed give up
+  const [hasGivenUp, setHasGivenUp] = useState(false) // player pressed give up
   const [challengeStage, setChallengeStage] = useState(1)
   const [challengeWins, setChallengeWins] = useState(0)
   const [challengeLives, setChallengeLives] = useState(CHALLENGE_LIVES)
@@ -341,8 +341,36 @@ function App() {
     }
   }
 
-  // word length and time attack: end the game as a loss so the result card shows the answer
+  // give up: end the current word as a loss and show the answer
   const giveUp = () => {
+    // challenge: lose a heart and show the "The word was" card
+    if (gameMode === 'challenge') {
+      if (challengeStartedAt !== null) {
+        setChallengeElapsedMs(Date.now() - challengeStartedAt)
+      }
+      setChallengeStartedAt(null)
+      setIsChallengeStopwatchRunning(false)
+      setIsChallengeTransitioning(true)
+      setChallengeLives(challengeLives - 1)
+      setChallengeFailedAnswer(activeSolution)
+      return
+    }
+    // score: count it as incorrect, show the answer, then load the next word
+    if (gameMode === 'score') {
+      const sessionId = scoreSessionId.current
+      setScoreIncorrectCount((count) => count + 1)
+      setScoreAnswer(activeSolution)
+      window.setTimeout(() => void loadScoreWord(sessionId), 700)
+      return
+    }
+    // original: record a loss in the stats and show the answer
+    if (gameMode === 'original') {
+      if (isLatestGame) {
+        setStats(addStatsForCompletedGame(stats, MAX_CHALLENGES))
+      }
+      showErrorAlert(CORRECT_WORD_MESSAGE(activeSolution), { persist: true })
+    }
+    // word length, time attack and original: end the game as a loss
     setHasGivenUp(true)
     setIsGameLost(true)
   }
@@ -814,13 +842,15 @@ function App() {
               )}
             </div>
           )}
-        {/* word length and time attack: give up and see the answer */}
-        {(gameMode === 'wordLength' ||
-          (gameMode === 'timeAttack' && isTimerRunning)) &&
-          activeSolution &&
+        {/* give up button for every mode (korean mode has its own) */}
+        {activeSolution &&
           !isGameWon &&
           !isGameLost &&
-          !isRevealing && (
+          !isRevealing &&
+          (gameMode !== 'timeAttack' || isTimerRunning) &&
+          (gameMode !== 'challenge' ||
+            (isChallengeStopwatchRunning && !isChallengeTransitioning)) &&
+          (gameMode !== 'score' || (isScoreTimerRunning && !scoreAnswer)) && (
             <div className="flex items-center justify-center">
               <button
                 className="rounded-md border border-gray-400 px-3 py-1 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
