@@ -100,6 +100,22 @@ html.dark {
   font-weight: 700;
 }
 
+.score-mode-status {
+  display: flex;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  color: #374151;
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark .score-mode-status {
+  color: #f9fafb;
+}
+
 .dark .challenge-status {
   color: #f9fafb;
 }
@@ -183,6 +199,72 @@ html.dark {
   letter-spacing: 0.08em;
 }
 
+.word-learning-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.word-learning-card {
+  position: relative;
+  width: min(100%, 32rem);
+  max-height: min(80vh, 42rem);
+  overflow-y: auto;
+  border-radius: 0.5rem;
+  padding: 2rem;
+  background: #fff;
+  color: #111827;
+}
+
+.word-learning-card h2 {
+  margin: 0 2rem 1rem 0;
+  font-size: 2rem;
+  letter-spacing: 0.08em;
+}
+
+.word-learning-card h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.word-learning-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.word-learning-meaning {
+  margin-top: 1rem;
+  text-align: left;
+}
+
+.word-learning-meaning p {
+  margin: 0.3rem 0;
+}
+
+.word-learning-meaning em {
+  color: #4f46e5;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.word-learning-example {
+  color: #4b5563;
+  font-style: italic;
+}
+
 .korean-mode {
   min-height: 100vh;
   display: flex;
@@ -192,11 +274,16 @@ html.dark {
   color: #111827;
 }
 
+.korean-mode > .navbar {
+  width: 100%;
+}
+
 .dark .korean-mode {
   color: #f9fafb;
 }
 
 .korean-mode-header {
+  display: none;
   width: min(100%, 42rem);
   display: flex;
   align-items: center;

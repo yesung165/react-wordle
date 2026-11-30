@@ -9,6 +9,8 @@ import {
 } from '../../lib/korean'
 import { getRandomKoreanWord, isValidKoreanWord } from '../../lib/koreanWordApi'
 import { CharStatus } from '../../lib/statuses'
+import { KoreanInfoModal } from '../modals/KoreanInfoModal'
+import { Navbar } from '../navbar/Navbar'
 import { KoreanGrid } from './KoreanGrid'
 import { KoreanKeyboard } from './KoreanKeyboard'
 
@@ -21,6 +23,7 @@ const statusWeight: Record<CharStatus, number> = {
 }
 
 export const KoreanMode = ({ onReturnToTitle }: Props) => {
+  const [isInfoModalOpen, setIsInfoModalOpen] = useState(false)
   const [solution, setSolution] = useState('')
   const [guesses, setGuesses] = useState<string[]>([])
   const [currentJamo, setCurrentJamo] = useState<string[]>([])
@@ -226,19 +229,18 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
   const isFinished = isGameWon || isGameLost
   return (
     <div className="korean-mode">
-      <header className="korean-mode-header">
-        <button onClick={onReturnToTitle} type="button">
-          ← Title
-        </button>
-        <h1>
-          Korean Mode
-          <img
-            alt="South Korea flag"
-            className="kr-flag-icon"
-            src={`${process.env.PUBLIC_URL}/kr-flag.svg`}
-          />
-        </h1>
-      </header>
+      <Navbar
+        onReturnToTitle={onReturnToTitle}
+        setIsInfoModalOpen={setIsInfoModalOpen}
+        setIsStatsModalOpen={() => undefined}
+        setIsDatePickerModalOpen={() => undefined}
+        setIsSettingsModalOpen={() => undefined}
+        showSecondaryActions={false}
+      />
+      <KoreanInfoModal
+        isOpen={isInfoModalOpen}
+        handleClose={() => setIsInfoModalOpen(false)}
+      />
       <p className="korean-mode-help">
         {isLoadingWord
           ? '새 단어를 불러오는 중…'

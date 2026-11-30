@@ -21,6 +21,13 @@ export const loadGameStateFromLocalStorage = (isLatestGame: boolean) => {
   return state ? (JSON.parse(state) as StoredGameState) : null
 }
 
+// Game progress is intentionally session-only. Statistics and display settings
+// use separate keys and are preserved.
+export const clearGameStateFromLocalStorage = () => {
+  localStorage.removeItem(gameStateKey)
+  localStorage.removeItem(archiveGameStateKey)
+}
+
 const gameStatKey = 'gameStats'
 
 export type GameStats = {

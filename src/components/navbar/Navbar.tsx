@@ -15,6 +15,7 @@ type Props = {
   setIsStatsModalOpen: (value: boolean) => void
   setIsDatePickerModalOpen: (value: boolean) => void
   setIsSettingsModalOpen: (value: boolean) => void
+  showSecondaryActions?: boolean
 }
 
 export const Navbar = ({
@@ -23,6 +24,7 @@ export const Navbar = ({
   setIsStatsModalOpen,
   setIsDatePickerModalOpen,
   setIsSettingsModalOpen,
+  showSecondaryActions = true,
 }: Props) => {
   return (
     <div className="navbar">
@@ -56,14 +58,21 @@ export const Navbar = ({
           </button>
         </div>
         <div className="right-icons justify-self-end">
-          <ChartBarIcon
-            className="mr-3 h-6 w-6 cursor-pointer dark:stroke-white"
-            onClick={() => setIsStatsModalOpen(true)}
-          />
-          <CogIcon
-            className="h-6 w-6 cursor-pointer dark:stroke-white"
-            onClick={() => setIsSettingsModalOpen(true)}
-          />
+          {showSecondaryActions && (
+            <>
+              <ChartBarIcon
+                className="mr-3 h-6 w-6 cursor-pointer dark:stroke-white"
+                onClick={() => setIsStatsModalOpen(true)}
+              />
+              <CogIcon
+                className="h-6 w-6 cursor-pointer dark:stroke-white"
+                onClick={() => setIsSettingsModalOpen(true)}
+              />
+            </>
+          )}
+          {!showSecondaryActions && (
+            <span className="h-6 w-6" aria-hidden="true" />
+          )}
         </div>
       </div>
       <hr></hr>

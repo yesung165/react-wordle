@@ -4,13 +4,14 @@ import { ClockIcon, InformationCircleIcon } from '@heroicons/react/outline'
 import { BadgeCheckIcon, HeartIcon } from '@heroicons/react/solid'
 import { format } from 'date-fns'
 import { default as GraphemeSplitter } from 'grapheme-splitter'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Div100vh from 'react-div-100vh'
 
 import { AlertContainer } from './components/alerts/AlertContainer'
 import { Grid } from './components/grid/Grid'
 import { Keyboard } from './components/keyboard/Keyboard'
 import { KoreanMode } from './components/korean/KoreanMode'
+import { WordLearningModal } from './components/learning/WordLearningModal'
 import { DatePickerModal } from './components/modals/DatePickerModal'
 import { InfoModal } from './components/modals/InfoModal'
 import { MigrateStatsModal } from './components/modals/MigrateStatsModal'
@@ -40,17 +41,17 @@ import { WORDS } from './constants/wordlist'
 import { useAlert } from './context/AlertContext'
 import { isInAppBrowser } from './lib/browser'
 import { getRandomLevelWord, isValidLevelWord } from './lib/levelWordApi'
-import {
-  loadGameStateFromLocalStorage,
-  saveGameStateToLocalStorage,
-} from './lib/localStorage'
+import { clearGameStateFromLocalStorage } from './lib/localStorage'
 import { addStatsForCompletedGame, loadStats } from './lib/stats'
+import {
+  WordLearningDetails,
+  getWordLearningDetails,
+} from './lib/wordLearningApi'
 import {
   getGameDate,
   getIsLatestGame,
   isWordInWordList,
   setGameDate,
-  solution,
   solutionGameDate,
   unicodeLength,
 } from './lib/words'
@@ -59,6 +60,8 @@ const CHALLENGE_WORD_LENGTHS = [3, 5, 7]
 const CHALLENGE_DIFFICULTIES = [1, 3, 5] as const
 const CHALLENGE_WINS_PER_STAGE = 3
 const CHALLENGE_LIVES = 10
+const SCORE_MODE_TIME_MS = 180000
+const SCORE_MODE_WORD_LENGTH = 5
 
 function App() {
   const isLatestGame = getIsLatestGame()
@@ -72,6 +75,7 @@ function App() {
   const [currentGuess, setCurrentGuess] = useState('')
   const [isGameWon, setIsGameWon] = useState(false)
   const [isInfoModalOpen, setIsInfoModalOpen] = useState(false)
+  const hasShownOriginalWelcome = useRef(false)
   const [isStatsModalOpen, setIsStatsModalOpen] = useState(false)
   const [isDatePickerModalOpen, setIsDatePickerModalOpen] = useState(false)
   const [isMigrateStatsModalOpen, setIsMigrateStatsModalOpen] = useState(false)
@@ -86,23 +90,7 @@ function App() {
       : false
   )
   const [isRevealing, setIsRevealing] = useState(false)
-  const [guesses, setGuesses] = useState<string[]>(() => {
-    const loaded = loadGameStateFromLocalStorage(isLatestGame)
-    if (loaded?.solution !== solution) {
-      return []
-    }
-    const gameWasWon = loaded.guesses.includes(solution)
-    if (gameWasWon) {
-      setIsGameWon(true)
-    }
-    if (loaded.guesses.length === MAX_CHALLENGES && !gameWasWon) {
-      setIsGameLost(true)
-      showErrorAlert(CORRECT_WORD_MESSAGE(solution), {
-        persist: true,
-      })
-    }
-    return loaded.guesses
-  })
+  const [guesses, setGuesses] = useState<string[]>([])
 
   const [stats, setStats] = useState(() => loadStats())
 
@@ -112,9 +100,10 @@ function App() {
     | 'timeAttack'
     | 'wordLength'
     | 'challenge'
+    | 'score'
     | 'korean'
   const [gameMode, setGameMode] = useState<GameMode>('title')
-  const [activeSolution, setActiveSolution] = useState(solution)
+  const [activeSolution, setActiveSolution] = useState('')
   const [countdown, setCountdown] = useState('')
   const [timeRemaining, setTimeRemaining] = useState(60000)
   const [isTimerRunning, setIsTimerRunning] = useState(false)
@@ -138,6 +127,17 @@ function App() {
   const [challengeFailedAnswer, setChallengeFailedAnswer] = useState<
     string | null
   >(null)
+  const [isMeaningOpen, setIsMeaningOpen] = useState(false)
+  const [wordLearningDetails, setWordLearningDetails] =
+    useState<WordLearningDetails | null>(null)
+  const [isWordLearningLoading, setIsWordLearningLoading] = useState(false)
+  const [hasWordLearningError, setHasWordLearningError] = useState(false)
+  const [score, setScore] = useState(0)
+  const [scoreCorrectCount, setScoreCorrectCount] = useState(0)
+  const [scoreIncorrectCount, setScoreIncorrectCount] = useState(0)
+  const [isScoreTimerRunning, setIsScoreTimerRunning] = useState(false)
+  const [scoreDeadline, setScoreDeadline] = useState<number | null>(null)
+  const [scoreAnswer, setScoreAnswer] = useState<string | null>(null)
   // number of boxes per row: the picked length in word length mode, otherwise the answer's length
   const currentWordLength =
     gameMode === 'wordLength'
@@ -147,8 +147,13 @@ function App() {
       : activeSolution.length
 
   useEffect(() => {
+    clearGameStateFromLocalStorage()
+  }, [])
+
+  useEffect(() => {
     // Show the welcome instructions only after entering Original Mode.
-    if (gameMode === 'original' && !loadGameStateFromLocalStorage(true)) {
+    if (gameMode === 'original' && !hasShownOriginalWelcome.current) {
+      hasShownOriginalWelcome.current = true
       setTimeout(() => {
         setIsInfoModalOpen(true)
       }, WELCOME_INFO_MODAL_MS)
@@ -182,17 +187,11 @@ function App() {
   }
 
   useEffect(() => {
-    if (gameMode === 'original') {
-      saveGameStateToLocalStorage(getIsLatestGame(), { guesses, solution })
-    }
-  }, [guesses, gameMode])
-
-  useEffect(() => {
     if (gameMode !== 'original') return
     if (isGameWon) {
       const winMessage =
         WIN_MESSAGES[Math.floor(Math.random() * WIN_MESSAGES.length)]
-      const delayMs = REVEAL_TIME_MS * solution.length
+      const delayMs = REVEAL_TIME_MS * activeSolution.length
 
       showSuccessAlert(winMessage, {
         delayMs,
@@ -203,9 +202,9 @@ function App() {
     if (isGameLost) {
       setTimeout(() => {
         setIsStatsModalOpen(true)
-      }, (solution.length + 1) * REVEAL_TIME_MS)
+      }, (activeSolution.length + 1) * REVEAL_TIME_MS)
     }
-  }, [isGameWon, isGameLost, showSuccessAlert, gameMode])
+  }, [isGameWon, isGameLost, showSuccessAlert, gameMode, activeSolution])
 
   useEffect(() => {
     if ((gameMode !== 'timeAttack' && gameMode !== 'challenge') || !countdown)
@@ -246,6 +245,28 @@ function App() {
 
   useEffect(() => {
     if (
+      gameMode !== 'score' ||
+      !isScoreTimerRunning ||
+      scoreDeadline === null ||
+      isGameLost ||
+      isGameWon
+    ) {
+      return
+    }
+    const interval = window.setInterval(() => {
+      const remaining = Math.max(0, scoreDeadline - Date.now())
+      setTimeRemaining(remaining)
+      if (remaining === 0) {
+        setIsScoreTimerRunning(false)
+        setScoreAnswer(null)
+        setIsGameLost(true)
+      }
+    }, 10)
+    return () => window.clearInterval(interval)
+  }, [gameMode, isScoreTimerRunning, scoreDeadline, isGameLost, isGameWon])
+
+  useEffect(() => {
+    if (
       gameMode !== 'challenge' ||
       !isChallengeStopwatchRunning ||
       challengeStartedAt === null
@@ -260,17 +281,16 @@ function App() {
   }, [gameMode, isChallengeStopwatchRunning, challengeStartedAt])
 
   const startOriginalMode = () => {
-    setGameMode('original')
-    setActiveSolution(solution)
-    const saved = loadGameStateFromLocalStorage(getIsLatestGame())
-    const restoredGuesses = saved?.solution === solution ? saved.guesses : []
-    setGuesses(restoredGuesses)
-    setCurrentGuess('')
-    setIsGameWon(restoredGuesses.includes(solution))
-    setIsGameLost(
-      restoredGuesses.length === MAX_CHALLENGES &&
-        !restoredGuesses.includes(solution)
+    const candidates = WORDS.filter(
+      (word) => word.toUpperCase() !== activeSolution
     )
+    const randomWord = candidates[Math.floor(Math.random() * candidates.length)]
+    setGameMode('original')
+    setActiveSolution(randomWord.toUpperCase())
+    setGuesses([])
+    setCurrentGuess('')
+    setIsGameWon(false)
+    setIsGameLost(false)
     setCountdown('')
   }
 
@@ -352,6 +372,42 @@ function App() {
     void loadChallengeStage(1, 0)
   }
 
+  const loadScoreWord = async () => {
+    setActiveSolution('')
+    setWordLoadError(false)
+    setIsLoadingWord(true)
+    setGuesses([])
+    setCurrentGuess('')
+    setIsRevealing(false)
+    setScoreAnswer(null)
+
+    try {
+      const word = await getRandomLevelWord(SCORE_MODE_WORD_LENGTH)
+      setActiveSolution(word)
+    } catch (e) {
+      console.log(e)
+      setWordLoadError(true)
+    } finally {
+      setIsLoadingWord(false)
+    }
+  }
+
+  const startScoreMode = () => {
+    setScore(0)
+    setScoreCorrectCount(0)
+    setScoreIncorrectCount(0)
+    setTimeRemaining(SCORE_MODE_TIME_MS)
+    setIsScoreTimerRunning(false)
+    setScoreDeadline(null)
+    setIsGameWon(false)
+    setIsGameLost(false)
+    setGameMode('score')
+    void loadScoreWord().then(() => {
+      setScoreDeadline(Date.now() + SCORE_MODE_TIME_MS)
+      setIsScoreTimerRunning(true)
+    })
+  }
+
   const continueChallengeAfterLoss = () => {
     setChallengeFailedAnswer(null)
     if (challengeLives === 0) {
@@ -362,10 +418,29 @@ function App() {
     void loadChallengeStage(challengeStage, 0)
   }
 
+  const openMeaning = async () => {
+    const word = activeSolution
+    setIsMeaningOpen(true)
+    setWordLearningDetails(null)
+    setHasWordLearningError(false)
+    setIsWordLearningLoading(true)
+    try {
+      const details = await getWordLearningDetails(word)
+      setWordLearningDetails(details)
+    } catch (e) {
+      console.log(e)
+      setHasWordLearningError(true)
+    } finally {
+      setIsWordLearningLoading(false)
+    }
+  }
+
   const returnToTitle = () => {
     setCountdown('')
     setIsTimerRunning(false)
     setIsChallengeStopwatchRunning(false)
+    setIsScoreTimerRunning(false)
+    setScoreDeadline(null)
     setGameMode('title')
   }
 
@@ -378,8 +453,11 @@ function App() {
       !isChallengeTransitioning &&
       (gameMode !== 'timeAttack' || isTimerRunning) &&
       (gameMode !== 'challenge' || isChallengeStopwatchRunning) &&
+      (gameMode !== 'score' || isScoreTimerRunning) &&
       // in word length mode, block typing until the answer has loaded
-      ((gameMode !== 'wordLength' && gameMode !== 'challenge') ||
+      ((gameMode !== 'wordLength' &&
+        gameMode !== 'challenge' &&
+        gameMode !== 'score') ||
         activeSolution !== '') &&
       !isCheckingWord
     ) {
@@ -394,6 +472,7 @@ function App() {
       isChallengeTransitioning ||
       (gameMode === 'timeAttack' && !isTimerRunning) ||
       (gameMode === 'challenge' && !isChallengeStopwatchRunning) ||
+      (gameMode === 'score' && !isScoreTimerRunning) ||
       isCheckingWord
     )
       return
@@ -409,6 +488,7 @@ function App() {
       isChallengeTransitioning ||
       (gameMode === 'timeAttack' && !isTimerRunning) ||
       (gameMode === 'challenge' && !isChallengeStopwatchRunning) ||
+      (gameMode === 'score' && !isScoreTimerRunning) ||
       isCheckingWord
     ) {
       return
@@ -421,7 +501,11 @@ function App() {
       })
     }
 
-    if (gameMode === 'wordLength' || gameMode === 'challenge') {
+    if (
+      gameMode === 'wordLength' ||
+      gameMode === 'challenge' ||
+      gameMode === 'score'
+    ) {
       // the answer is always accepted, even if the dictionary doesn't know it
       if (currentGuess !== activeSolution) {
         // check the guess with the dictionary API; typing is blocked while waiting
@@ -470,6 +554,15 @@ function App() {
       setCurrentGuess('')
 
       if (winningWord) {
+        if (gameMode === 'score') {
+          setScore((currentScore) => currentScore + 500)
+          setScoreCorrectCount((count) => count + 1)
+          window.setTimeout(() => {
+            setScoreAnswer(activeSolution)
+            window.setTimeout(() => void loadScoreWord(), 700)
+          }, REVEAL_TIME_MS * currentWordLength)
+          return
+        }
         if (gameMode === 'challenge') {
           if (
             challengeStage === CHALLENGE_WORD_LENGTHS.length &&
@@ -503,6 +596,14 @@ function App() {
       }
 
       if (guesses.length === MAX_CHALLENGES - 1) {
+        if (gameMode === 'score') {
+          setScoreIncorrectCount((count) => count + 1)
+          window.setTimeout(() => {
+            setScoreAnswer(activeSolution)
+            window.setTimeout(() => void loadScoreWord(), 700)
+          }, REVEAL_TIME_MS * currentWordLength)
+          return
+        }
         if (gameMode === 'challenge') {
           if (challengeStartedAt !== null) {
             setChallengeElapsedMs(Date.now() - challengeStartedAt)
@@ -522,9 +623,9 @@ function App() {
         }
         setIsGameLost(true)
         if (gameMode === 'original') {
-          showErrorAlert(CORRECT_WORD_MESSAGE(solution), {
+          showErrorAlert(CORRECT_WORD_MESSAGE(activeSolution), {
             persist: true,
-            delayMs: REVEAL_TIME_MS * solution.length + 1,
+            delayMs: REVEAL_TIME_MS * activeSolution.length + 1,
           })
         }
       }
@@ -571,15 +672,8 @@ function App() {
               <button onClick={startOriginalMode}>Original Mode</button>
               <button onClick={startTimeAttack}>Time Attack Mode</button>
               <button onClick={startChallenge}>Challenge Mode</button>
-              <button onClick={() => setGameMode('korean')}>
-                Korean Mode
-                <img
-                  alt=""
-                  aria-hidden="true"
-                  className="kr-flag-icon"
-                  src={`${process.env.PUBLIC_URL}/kr-flag.svg`}
-                />
-              </button>
+              <button onClick={startScoreMode}>Score Mode</button>
+              <button onClick={() => setGameMode('korean')}>Korean Mode</button>
               <button onClick={() => setIsWordLengthMenuOpen(true)}>
                 Word Length Mode
               </button>
@@ -615,7 +709,11 @@ function App() {
         <Navbar
           onReturnToTitle={returnToTitle}
           setIsInfoModalOpen={setIsInfoModalOpen}
-          setIsStatsModalOpen={setIsStatsModalOpen}
+          setIsStatsModalOpen={(isOpen) => {
+            if (!isOpen || gameMode !== 'original' || isGameWon || isGameLost) {
+              setIsStatsModalOpen(isOpen)
+            }
+          }}
           setIsDatePickerModalOpen={setIsDatePickerModalOpen}
           setIsSettingsModalOpen={setIsSettingsModalOpen}
         />
@@ -656,8 +754,17 @@ function App() {
             </div>
           </>
         )}
+        {gameMode === 'score' && (
+          <div className="score-mode-status">
+            <span>Score: {score}</span>
+            <span>Solved: {scoreCorrectCount}</span>
+            <span>{formattedTime}</span>
+          </div>
+        )}
         {/* word length mode: loading message, or an error with a retry link */}
-        {(gameMode === 'wordLength' || gameMode === 'challenge') &&
+        {(gameMode === 'wordLength' ||
+          gameMode === 'challenge' ||
+          gameMode === 'score') &&
           (isLoadingWord || wordLoadError) && (
             <div className="flex items-center justify-center gap-2 text-gray-600 dark:text-gray-300">
               {isLoadingWord ? (
@@ -670,6 +777,8 @@ function App() {
                     onClick={() =>
                       gameMode === 'challenge'
                         ? loadChallengeStage(challengeStage, challengeWins)
+                        : gameMode === 'score'
+                        ? loadScoreWord()
                         : startWordLengthMode(wordLength)
                     }
                   >
@@ -734,6 +843,7 @@ function App() {
             isDarkMode={isDarkMode}
             isHighContrastMode={false}
             numberOfGuessesMade={guesses.length}
+            handleOpenMeaning={openMeaning}
           />
           <DatePickerModal
             isOpen={isDatePickerModalOpen}
@@ -757,12 +867,19 @@ function App() {
           {gameMode === 'timeAttack' && (isGameWon || isGameLost) && (
             <div className="time-attack-result">
               <div>
-                <h2>{isGameWon ? 'Congratulations!' : "Time's up!"}</h2>
+                <h2>
+                  {isGameWon
+                    ? 'Congratulations!'
+                    : timeRemaining === 0
+                    ? "Time's up!"
+                    : 'Out of guesses!'}
+                </h2>
                 <p>
                   {isGameWon
                     ? 'You found the word!'
                     : `The word was ${activeSolution}.`}
                 </p>
+                {isGameLost && <button onClick={openMeaning}>Meaning</button>}
                 <button onClick={startTimeAttack}>Retry</button>
                 <button onClick={returnToTitle}>Title</button>
               </div>
@@ -780,6 +897,7 @@ function App() {
                       ? `You found the ${wordLength}-letter word!`
                       : `The word was ${activeSolution}.`}
                   </p>
+                  {isGameLost && <button onClick={openMeaning}>Meaning</button>}
                   {/* new word of the same length */}
                   <button onClick={() => startWordLengthMode(wordLength)}>
                     Play Again
@@ -797,6 +915,28 @@ function App() {
               </div>
             </div>
           )}
+          {gameMode === 'score' && scoreAnswer && !isGameLost && (
+            <div className="time-attack-result" role="dialog" aria-modal="true">
+              <div>
+                <h2>The word was</h2>
+                <p className="challenge-answer">{scoreAnswer}</p>
+              </div>
+            </div>
+          )}
+          {gameMode === 'score' && (isGameWon || isGameLost) && !scoreAnswer && (
+            <div className="time-attack-result">
+              <div>
+                <h2>
+                  {timeRemaining === 0 ? "Time's up!" : 'Score complete!'}
+                </h2>
+                <p>Final score: {score}</p>
+                <p>Correct: {scoreCorrectCount}</p>
+                <p>Incorrect: {scoreIncorrectCount}</p>
+                <button onClick={startScoreMode}>Retry</button>
+                <button onClick={returnToTitle}>Title</button>
+              </div>
+            </div>
+          )}
           {gameMode === 'challenge' &&
             (isGameWon || isGameLost) &&
             !isRevealing && (
@@ -809,11 +949,20 @@ function App() {
                       : 'You ran out of hearts.'}
                   </p>
                   {isGameWon && <p>Time: {formattedChallengeTime}s</p>}
+                  {isGameLost && <button onClick={openMeaning}>Meaning</button>}
                   <button onClick={startChallenge}>Play Again</button>
                   <button onClick={returnToTitle}>Title</button>
                 </div>
               </div>
             )}
+          <WordLearningModal
+            isOpen={isMeaningOpen}
+            word={activeSolution}
+            details={wordLearningDetails}
+            isLoading={isWordLearningLoading}
+            hasError={hasWordLearningError}
+            onClose={() => setIsMeaningOpen(false)}
+          />
           <AlertContainer />
         </div>
       </div>
