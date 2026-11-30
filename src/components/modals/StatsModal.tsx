@@ -65,7 +65,7 @@ export const StatsModal = ({
         handleClose={handleClose}
       >
         <StatBar gameStats={gameStats} />
-        {isGameLost && (
+        {(isGameLost || isGameWon) && (
           <button
             type="button"
             className="mt-4 inline-flex w-full items-center justify-center rounded-md border border-indigo-600 px-4 py-2 text-center text-sm font-medium text-indigo-600 hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:text-indigo-300 sm:text-base"
@@ -96,7 +96,7 @@ export const StatsModal = ({
         isGameWon={isGameWon}
         numberOfGuessesMade={numberOfGuessesMade}
       />
-      {isGameLost && (
+      {(isGameLost || isGameWon) && (
         <button
           type="button"
           className="mt-4 inline-flex w-full items-center justify-center rounded-md border border-indigo-600 px-4 py-2 text-center text-sm font-medium text-indigo-600 hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:text-indigo-300 sm:text-base"
