@@ -138,6 +138,8 @@ function App() {
   const [isScoreTimerRunning, setIsScoreTimerRunning] = useState(false)
   const [scoreDeadline, setScoreDeadline] = useState<number | null>(null)
   const [scoreAnswer, setScoreAnswer] = useState<string | null>(null)
+  const [scoreAnswers, setScoreAnswers] = useState<string[]>([])
+  const scoreSessionId = useRef(0)
   // number of boxes per row: the picked length in word length mode, otherwise the answer's length
   const currentWordLength =
     gameMode === 'wordLength'
@@ -259,6 +261,7 @@ function App() {
       if (remaining === 0) {
         setIsScoreTimerRunning(false)
         setScoreAnswer(null)
+        scoreSessionId.current += 1
         setIsGameLost(true)
       }
     }, 10)
@@ -372,7 +375,9 @@ function App() {
     void loadChallengeStage(1, 0)
   }
 
-  const loadScoreWord = async () => {
+  const loadScoreWord = async (sessionId = scoreSessionId.current) => {
+    if (sessionId !== scoreSessionId.current) return
+
     setActiveSolution('')
     setWordLoadError(false)
     setIsLoadingWord(true)
@@ -383,26 +388,33 @@ function App() {
 
     try {
       const word = await getRandomLevelWord(SCORE_MODE_WORD_LENGTH)
+      if (sessionId !== scoreSessionId.current) return
       setActiveSolution(word)
+      setScoreAnswers((answers) => [...answers, word])
     } catch (e) {
+      if (sessionId !== scoreSessionId.current) return
       console.log(e)
       setWordLoadError(true)
     } finally {
-      setIsLoadingWord(false)
+      if (sessionId === scoreSessionId.current) setIsLoadingWord(false)
     }
   }
 
   const startScoreMode = () => {
+    const sessionId = scoreSessionId.current + 1
+    scoreSessionId.current = sessionId
     setScore(0)
     setScoreCorrectCount(0)
     setScoreIncorrectCount(0)
+    setScoreAnswers([])
     setTimeRemaining(SCORE_MODE_TIME_MS)
     setIsScoreTimerRunning(false)
     setScoreDeadline(null)
     setIsGameWon(false)
     setIsGameLost(false)
     setGameMode('score')
-    void loadScoreWord().then(() => {
+    void loadScoreWord(sessionId).then(() => {
+      if (sessionId !== scoreSessionId.current) return
       setScoreDeadline(Date.now() + SCORE_MODE_TIME_MS)
       setIsScoreTimerRunning(true)
     })
@@ -441,6 +453,7 @@ function App() {
     setIsChallengeStopwatchRunning(false)
     setIsScoreTimerRunning(false)
     setScoreDeadline(null)
+    scoreSessionId.current += 1
     setGameMode('title')
   }
 
@@ -557,9 +570,11 @@ function App() {
         if (gameMode === 'score') {
           setScore((currentScore) => currentScore + 500)
           setScoreCorrectCount((count) => count + 1)
+          const sessionId = scoreSessionId.current
           window.setTimeout(() => {
+            if (sessionId !== scoreSessionId.current) return
             setScoreAnswer(activeSolution)
-            window.setTimeout(() => void loadScoreWord(), 700)
+            window.setTimeout(() => void loadScoreWord(sessionId), 700)
           }, REVEAL_TIME_MS * currentWordLength)
           return
         }
@@ -598,9 +613,11 @@ function App() {
       if (guesses.length === MAX_CHALLENGES - 1) {
         if (gameMode === 'score') {
           setScoreIncorrectCount((count) => count + 1)
+          const sessionId = scoreSessionId.current
           window.setTimeout(() => {
+            if (sessionId !== scoreSessionId.current) return
             setScoreAnswer(activeSolution)
-            window.setTimeout(() => void loadScoreWord(), 700)
+            window.setTimeout(() => void loadScoreWord(sessionId), 700)
           }, REVEAL_TIME_MS * currentWordLength)
           return
         }
@@ -932,6 +949,16 @@ function App() {
                 <p>Final score: {score}</p>
                 <p>Correct: {scoreCorrectCount}</p>
                 <p>Incorrect: {scoreIncorrectCount}</p>
+                {timeRemaining === 0 && scoreAnswers.length > 0 && (
+                  <div className="score-answer-history">
+                    <h3>Answers</h3>
+                    <ol>
+                      {scoreAnswers.map((answer, index) => (
+                        <li key={`${answer}-${index}`}>{answer}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
                 <button onClick={startScoreMode}>Retry</button>
                 <button onClick={returnToTitle}>Title</button>
               </div>
