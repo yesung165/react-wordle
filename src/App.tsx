@@ -119,6 +119,7 @@ function App() {
   const [isLoadingWord, setIsLoadingWord] = useState(false) // waiting for the API
   const [wordLoadError, setWordLoadError] = useState(false) // API request failed
   const [isCheckingWord, setIsCheckingWord] = useState(false) // waiting for the dictionary API
+  const [hasGivenUp, setHasGivenUp] = useState(false) // word length mode: player pressed give up
   const [challengeStage, setChallengeStage] = useState(1)
   const [challengeWins, setChallengeWins] = useState(0)
   const [challengeLives, setChallengeLives] = useState(CHALLENGE_LIVES)
@@ -321,6 +322,7 @@ function App() {
     setCurrentGuess('')
     setIsGameWon(false)
     setIsGameLost(false)
+    setHasGivenUp(false)
     setCountdown('')
     setIsTimerRunning(false)
     setIsWordLengthMenuOpen(false)
@@ -336,6 +338,12 @@ function App() {
     } finally {
       setIsLoadingWord(false)
     }
+  }
+
+  // word length mode: end the game as a loss so the result card shows the answer
+  const giveUpWordLength = () => {
+    setHasGivenUp(true)
+    setIsGameLost(true)
   }
 
   const loadChallengeStage = async (stage: number, wins: number) => {
@@ -805,6 +813,21 @@ function App() {
               )}
             </div>
           )}
+        {/* word length mode: give up and see the answer */}
+        {gameMode === 'wordLength' &&
+          activeSolution &&
+          !isGameWon &&
+          !isGameLost &&
+          !isRevealing && (
+            <div className="flex items-center justify-center">
+              <button
+                className="rounded-md border border-gray-400 px-3 py-1 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                onClick={giveUpWordLength}
+              >
+                Give Up
+              </button>
+            </div>
+          )}
         {gameMode === 'original' && !isLatestGame && (
           <div className="flex items-center justify-center">
             <ClockIcon className="h-6 w-6 stroke-gray-600 dark:stroke-gray-300" />
@@ -908,7 +931,13 @@ function App() {
             !isRevealing && (
               <div className="time-attack-result">
                 <div>
-                  <h2>{isGameWon ? 'Congratulations!' : 'Out of guesses!'}</h2>
+                  <h2>
+                    {isGameWon
+                      ? 'Congratulations!'
+                      : hasGivenUp
+                      ? 'You gave up'
+                      : 'Out of guesses!'}
+                  </h2>
                   <p>
                     {isGameWon
                       ? `You found the ${wordLength}-letter word!`
