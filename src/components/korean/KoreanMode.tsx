@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { MAX_CHALLENGES, REVEAL_TIME_MS } from '../../constants/settings'
 import {
+  KOREAN_CONSONANTS,
+  KOREAN_VOWELS,
   composeKoreanJamo,
   flattenKoreanWord,
   getKoreanGuessStatuses,
@@ -15,6 +17,11 @@ import { KoreanGrid } from './KoreanGrid'
 import { KoreanKeyboard } from './KoreanKeyboard'
 
 type Props = { onReturnToTitle: () => void }
+
+// true for one keyboard consonant or vowel such as ㅎ or ㅏ
+const isSingleJamo = (value: string) =>
+  (KOREAN_CONSONANTS as readonly string[]).includes(value) ||
+  (KOREAN_VOWELS as readonly string[]).includes(value)
 
 const statusWeight: Record<CharStatus, number> = {
   absent: 0,
@@ -168,6 +175,14 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
         setComposingJamo(
           draft.slice(0, Math.max(0, solutionJamoLength - currentJamo.length))
         )
+      } else if (
+        event.data &&
+        isSingleJamo(event.data) &&
+        currentJamo.length < solutionJamoLength
+      ) {
+        // a lone consonant or vowel (e.g. ㅎ before its vowel is typed):
+        // show it right away instead of waiting for the full syllable
+        setComposingJamo([event.data])
       } else {
         setComposingJamo([])
       }
