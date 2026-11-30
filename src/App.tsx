@@ -39,7 +39,11 @@ import {
 import { WORDS } from './constants/wordlist'
 import { useAlert } from './context/AlertContext'
 import { isInAppBrowser } from './lib/browser'
-import { getRandomLevelWord, isValidLevelWord } from './lib/levelWordApi'
+import {
+  getRandomDictionaryWord,
+  getRandomLevelWord,
+  isValidLevelWord,
+} from './lib/levelWordApi'
 import { clearGameStateFromLocalStorage } from './lib/localStorage'
 import { addStatsForCompletedGame, loadStats } from './lib/stats'
 import {
@@ -277,25 +281,27 @@ function App() {
     return () => window.clearInterval(interval)
   }, [gameMode, isChallengeStopwatchRunning, challengeStartedAt])
 
-  const startOriginalMode = () => {
+  const startOriginalMode = async () => {
     const candidates = WORDS.filter(
       (word) => word.toUpperCase() !== activeSolution
     )
-    const randomWord = candidates[Math.floor(Math.random() * candidates.length)]
     setGameMode('original')
-    setActiveSolution(randomWord.toUpperCase())
+    setActiveSolution('') // no answer until the dictionary check is done
     setGuesses([])
     setCurrentGuess('')
     setIsGameWon(false)
     setIsGameLost(false)
     setHasGivenUp(false)
     setCountdown('')
+    setWordLoadError(false)
+    setIsLoadingWord(true)
+    // pick a word the dictionary knows so Meaning has a definition
+    setActiveSolution(await getRandomDictionaryWord(candidates))
+    setIsLoadingWord(false)
   }
 
-  const startTimeAttack = () => {
-    const randomWord =
-      WORDS[Math.floor(Math.random() * WORDS.length)].toUpperCase()
-    setActiveSolution(randomWord)
+  const startTimeAttack = async () => {
+    setActiveSolution('') // no answer until the dictionary check is done
     setGuesses([])
     setCurrentGuess('')
     setIsGameWon(false)
@@ -303,8 +309,14 @@ function App() {
     setHasGivenUp(false)
     setTimeRemaining(60000)
     setIsTimerRunning(false)
-    setCountdown('2')
+    setCountdown('')
     setGameMode('timeAttack')
+    setWordLoadError(false)
+    setIsLoadingWord(true)
+    // pick a word the dictionary knows, then start the countdown
+    setActiveSolution(await getRandomDictionaryWord(WORDS))
+    setIsLoadingWord(false)
+    setCountdown('2')
   }
 
   // start a new word length game: reset the board, then fetch an answer of the picked length
@@ -800,33 +812,30 @@ function App() {
             <span>{formattedTime}</span>
           </div>
         )}
-        {/* word length mode: loading message, or an error with a retry link */}
-        {(gameMode === 'wordLength' ||
-          gameMode === 'challenge' ||
-          gameMode === 'score') &&
-          (isLoadingWord || wordLoadError) && (
-            <div className="flex items-center justify-center gap-2 text-gray-600 dark:text-gray-300">
-              {isLoadingWord ? (
-                <p>Loading word...</p>
-              ) : (
-                <>
-                  <p>Couldn't load a word.</p>
-                  <button
-                    className="underline"
-                    onClick={() =>
-                      gameMode === 'challenge'
-                        ? loadChallengeStage(challengeStage, challengeWins)
-                        : gameMode === 'score'
-                        ? loadScoreWord()
-                        : startWordLengthMode(wordLength)
-                    }
-                  >
-                    Try again
-                  </button>
-                </>
-              )}
-            </div>
-          )}
+        {/* loading message while the answer is picked, or an error with a retry link */}
+        {(isLoadingWord || wordLoadError) && (
+          <div className="flex items-center justify-center gap-2 text-gray-600 dark:text-gray-300">
+            {isLoadingWord ? (
+              <p>Loading word...</p>
+            ) : (
+              <>
+                <p>Couldn't load a word.</p>
+                <button
+                  className="underline"
+                  onClick={() =>
+                    gameMode === 'challenge'
+                      ? loadChallengeStage(challengeStage, challengeWins)
+                      : gameMode === 'score'
+                      ? loadScoreWord()
+                      : startWordLengthMode(wordLength)
+                  }
+                >
+                  Try again
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {/* give up button for every mode (korean mode has its own) */}
         {activeSolution &&
           !isGameWon &&
