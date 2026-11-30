@@ -27,7 +27,6 @@ import {
   WELCOME_INFO_MODAL_MS,
 } from './constants/settings'
 import {
-  CORRECT_WORD_MESSAGE,
   DISCOURAGE_INAPP_BROWSER_TEXT,
   GAME_COPIED_MESSAGE,
   GAME_TITLE,
@@ -201,13 +200,7 @@ function App() {
         onClose: () => setIsStatsModalOpen(true),
       })
     }
-
-    if (isGameLost) {
-      setTimeout(() => {
-        setIsStatsModalOpen(true)
-      }, (activeSolution.length + 1) * REVEAL_TIME_MS)
-    }
-  }, [isGameWon, isGameLost, showSuccessAlert, gameMode, activeSolution])
+  }, [isGameWon, showSuccessAlert, gameMode, activeSolution])
 
   useEffect(() => {
     if ((gameMode !== 'timeAttack' && gameMode !== 'challenge') || !countdown)
@@ -295,6 +288,7 @@ function App() {
     setCurrentGuess('')
     setIsGameWon(false)
     setIsGameLost(false)
+    setHasGivenUp(false)
     setCountdown('')
   }
 
@@ -363,12 +357,9 @@ function App() {
       window.setTimeout(() => void loadScoreWord(sessionId), 700)
       return
     }
-    // original: record a loss in the stats and show the answer
-    if (gameMode === 'original') {
-      if (isLatestGame) {
-        setStats(addStatsForCompletedGame(stats, MAX_CHALLENGES))
-      }
-      showErrorAlert(CORRECT_WORD_MESSAGE(activeSolution), { persist: true })
+    // original: record a loss in the stats
+    if (gameMode === 'original' && isLatestGame) {
+      setStats(addStatsForCompletedGame(stats, MAX_CHALLENGES))
     }
     // word length, time attack and original: end the game as a loss
     setHasGivenUp(true)
@@ -676,12 +667,6 @@ function App() {
           setStats(addStatsForCompletedGame(stats, guesses.length + 1))
         }
         setIsGameLost(true)
-        if (gameMode === 'original') {
-          showErrorAlert(CORRECT_WORD_MESSAGE(activeSolution), {
-            persist: true,
-            delayMs: REVEAL_TIME_MS * activeSolution.length + 1,
-          })
-        }
       }
     }
   }
@@ -936,6 +921,18 @@ function App() {
             isDarkMode={isDarkMode}
             handleDarkMode={handleDarkMode}
           />
+          {/* original mode loss result, shown after the last row finishes flipping */}
+          {gameMode === 'original' && isGameLost && !isRevealing && (
+            <div className="time-attack-result">
+              <div>
+                <h2>{hasGivenUp ? 'You gave up' : 'Out of guesses!'}</h2>
+                <p>The word was {activeSolution}.</p>
+                <button onClick={openMeaning}>Meaning</button>
+                <button onClick={startOriginalMode}>Play Again</button>
+                <button onClick={returnToTitle}>Title</button>
+              </div>
+            </div>
+          )}
           {gameMode === 'timeAttack' && (isGameWon || isGameLost) && (
             <div className="time-attack-result">
               <div>
