@@ -950,7 +950,7 @@ function App() {
                     ? 'You found the word!'
                     : `The word was ${activeSolution}.`}
                 </p>
-                {isGameLost && <button onClick={openMeaning}>Meaning</button>}
+                <button onClick={openMeaning}>Meaning</button>
                 <button onClick={startTimeAttack}>Retry</button>
                 <button onClick={returnToTitle}>Title</button>
               </div>
@@ -974,7 +974,7 @@ function App() {
                       ? `You found the ${wordLength}-letter word!`
                       : `The word was ${activeSolution}.`}
                   </p>
-                  {isGameLost && <button onClick={openMeaning}>Meaning</button>}
+                  <button onClick={openMeaning}>Meaning</button>
                   {/* new word of the same length */}
                   <button onClick={() => startWordLengthMode(wordLength)}>
                     Play Again
@@ -1036,7 +1036,7 @@ function App() {
                       : 'You ran out of hearts.'}
                   </p>
                   {isGameWon && <p>Time: {formattedChallengeTime}s</p>}
-                  {isGameLost && <button onClick={openMeaning}>Meaning</button>}
+                  <button onClick={openMeaning}>Meaning</button>
                   <button onClick={startChallenge}>Play Again</button>
                   <button onClick={returnToTitle}>Title</button>
                 </div>
