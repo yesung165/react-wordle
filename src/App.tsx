@@ -27,7 +27,6 @@ import {
   WELCOME_INFO_MODAL_MS,
 } from './constants/settings'
 import {
-  CORRECT_WORD_MESSAGE,
   DISCOURAGE_INAPP_BROWSER_TEXT,
   GAME_COPIED_MESSAGE,
   GAME_TITLE,
@@ -40,7 +39,11 @@ import {
 import { WORDS } from './constants/wordlist'
 import { useAlert } from './context/AlertContext'
 import { isInAppBrowser } from './lib/browser'
-import { getRandomLevelWord, isValidLevelWord } from './lib/levelWordApi'
+import {
+  getRandomDictionaryWord,
+  getRandomLevelWord,
+  isValidLevelWord,
+} from './lib/levelWordApi'
 import { clearGameStateFromLocalStorage } from './lib/localStorage'
 import { addStatsForCompletedGame, loadStats } from './lib/stats'
 import {
@@ -119,6 +122,7 @@ function App() {
   const [isLoadingWord, setIsLoadingWord] = useState(false) // waiting for the API
   const [wordLoadError, setWordLoadError] = useState(false) // API request failed
   const [isCheckingWord, setIsCheckingWord] = useState(false) // waiting for the dictionary API
+  const [hasGivenUp, setHasGivenUp] = useState(false) // player pressed give up
   const [challengeStage, setChallengeStage] = useState(1)
   const [challengeWins, setChallengeWins] = useState(0)
   const [challengeLives, setChallengeLives] = useState(CHALLENGE_LIVES)
@@ -200,13 +204,7 @@ function App() {
         onClose: () => setIsStatsModalOpen(true),
       })
     }
-
-    if (isGameLost) {
-      setTimeout(() => {
-        setIsStatsModalOpen(true)
-      }, (activeSolution.length + 1) * REVEAL_TIME_MS)
-    }
-  }, [isGameWon, isGameLost, showSuccessAlert, gameMode, activeSolution])
+  }, [isGameWon, showSuccessAlert, gameMode, activeSolution])
 
   useEffect(() => {
     if ((gameMode !== 'timeAttack' && gameMode !== 'challenge') || !countdown)
@@ -283,32 +281,42 @@ function App() {
     return () => window.clearInterval(interval)
   }, [gameMode, isChallengeStopwatchRunning, challengeStartedAt])
 
-  const startOriginalMode = () => {
+  const startOriginalMode = async () => {
     const candidates = WORDS.filter(
       (word) => word.toUpperCase() !== activeSolution
     )
-    const randomWord = candidates[Math.floor(Math.random() * candidates.length)]
     setGameMode('original')
-    setActiveSolution(randomWord.toUpperCase())
+    setActiveSolution('') // no answer until the dictionary check is done
     setGuesses([])
     setCurrentGuess('')
     setIsGameWon(false)
     setIsGameLost(false)
+    setHasGivenUp(false)
     setCountdown('')
+    setWordLoadError(false)
+    setIsLoadingWord(true)
+    // pick a word the dictionary knows so Meaning has a definition
+    setActiveSolution(await getRandomDictionaryWord(candidates))
+    setIsLoadingWord(false)
   }
 
-  const startTimeAttack = () => {
-    const randomWord =
-      WORDS[Math.floor(Math.random() * WORDS.length)].toUpperCase()
-    setActiveSolution(randomWord)
+  const startTimeAttack = async () => {
+    setActiveSolution('') // no answer until the dictionary check is done
     setGuesses([])
     setCurrentGuess('')
     setIsGameWon(false)
     setIsGameLost(false)
+    setHasGivenUp(false)
     setTimeRemaining(60000)
     setIsTimerRunning(false)
-    setCountdown('2')
+    setCountdown('')
     setGameMode('timeAttack')
+    setWordLoadError(false)
+    setIsLoadingWord(true)
+    // pick a word the dictionary knows, then start the countdown
+    setActiveSolution(await getRandomDictionaryWord(WORDS))
+    setIsLoadingWord(false)
+    setCountdown('2')
   }
 
   // start a new word length game: reset the board, then fetch an answer of the picked length
@@ -321,6 +329,7 @@ function App() {
     setCurrentGuess('')
     setIsGameWon(false)
     setIsGameLost(false)
+    setHasGivenUp(false)
     setCountdown('')
     setIsTimerRunning(false)
     setIsWordLengthMenuOpen(false)
@@ -336,6 +345,37 @@ function App() {
     } finally {
       setIsLoadingWord(false)
     }
+  }
+
+  // give up: end the current word as a loss and show the answer
+  const giveUp = () => {
+    // challenge: lose a heart and show the "The word was" card
+    if (gameMode === 'challenge') {
+      if (challengeStartedAt !== null) {
+        setChallengeElapsedMs(Date.now() - challengeStartedAt)
+      }
+      setChallengeStartedAt(null)
+      setIsChallengeStopwatchRunning(false)
+      setIsChallengeTransitioning(true)
+      setChallengeLives(challengeLives - 1)
+      setChallengeFailedAnswer(activeSolution)
+      return
+    }
+    // score: count it as incorrect, show the answer, then load the next word
+    if (gameMode === 'score') {
+      const sessionId = scoreSessionId.current
+      setScoreIncorrectCount((count) => count + 1)
+      setScoreAnswer(activeSolution)
+      window.setTimeout(() => void loadScoreWord(sessionId), 700)
+      return
+    }
+    // original: record a loss in the stats
+    if (gameMode === 'original' && isLatestGame) {
+      setStats(addStatsForCompletedGame(stats, MAX_CHALLENGES))
+    }
+    // word length, time attack and original: end the game as a loss
+    setHasGivenUp(true)
+    setIsGameLost(true)
   }
 
   const loadChallengeStage = async (stage: number, wins: number) => {
@@ -639,12 +679,6 @@ function App() {
           setStats(addStatsForCompletedGame(stats, guesses.length + 1))
         }
         setIsGameLost(true)
-        if (gameMode === 'original') {
-          showErrorAlert(CORRECT_WORD_MESSAGE(activeSolution), {
-            persist: true,
-            delayMs: REVEAL_TIME_MS * activeSolution.length + 1,
-          })
-        }
       }
     }
   }
@@ -778,31 +812,46 @@ function App() {
             <span>{formattedTime}</span>
           </div>
         )}
-        {/* word length mode: loading message, or an error with a retry link */}
-        {(gameMode === 'wordLength' ||
-          gameMode === 'challenge' ||
-          gameMode === 'score') &&
-          (isLoadingWord || wordLoadError) && (
-            <div className="flex items-center justify-center gap-2 text-gray-600 dark:text-gray-300">
-              {isLoadingWord ? (
-                <p>Loading word...</p>
-              ) : (
-                <>
-                  <p>Couldn't load a word.</p>
-                  <button
-                    className="underline"
-                    onClick={() =>
-                      gameMode === 'challenge'
-                        ? loadChallengeStage(challengeStage, challengeWins)
-                        : gameMode === 'score'
-                        ? loadScoreWord()
-                        : startWordLengthMode(wordLength)
-                    }
-                  >
-                    Try again
-                  </button>
-                </>
-              )}
+        {/* loading message while the answer is picked, or an error with a retry link */}
+        {(isLoadingWord || wordLoadError) && (
+          <div className="flex items-center justify-center gap-2 text-gray-600 dark:text-gray-300">
+            {isLoadingWord ? (
+              <p>Loading word...</p>
+            ) : (
+              <>
+                <p>Couldn't load a word.</p>
+                <button
+                  className="underline"
+                  onClick={() =>
+                    gameMode === 'challenge'
+                      ? loadChallengeStage(challengeStage, challengeWins)
+                      : gameMode === 'score'
+                      ? loadScoreWord()
+                      : startWordLengthMode(wordLength)
+                  }
+                >
+                  Try again
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {/* give up button for every mode (korean mode has its own) */}
+        {activeSolution &&
+          !isGameWon &&
+          !isGameLost &&
+          !isRevealing &&
+          (gameMode !== 'timeAttack' || isTimerRunning) &&
+          (gameMode !== 'challenge' ||
+            (isChallengeStopwatchRunning && !isChallengeTransitioning)) &&
+          (gameMode !== 'score' || (isScoreTimerRunning && !scoreAnswer)) && (
+            <div className="flex items-center justify-center">
+              <button
+                className="rounded-md border border-gray-400 px-3 py-1 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                onClick={giveUp}
+              >
+                Give Up
+              </button>
             </div>
           )}
         {gameMode === 'original' && !isLatestGame && (
@@ -881,12 +930,26 @@ function App() {
             isDarkMode={isDarkMode}
             handleDarkMode={handleDarkMode}
           />
+          {/* original mode loss result, shown after the last row finishes flipping */}
+          {gameMode === 'original' && isGameLost && !isRevealing && (
+            <div className="time-attack-result">
+              <div>
+                <h2>{hasGivenUp ? 'You gave up' : 'Out of guesses!'}</h2>
+                <p>The word was {activeSolution}.</p>
+                <button onClick={openMeaning}>Meaning</button>
+                <button onClick={startOriginalMode}>Play Again</button>
+                <button onClick={returnToTitle}>Title</button>
+              </div>
+            </div>
+          )}
           {gameMode === 'timeAttack' && (isGameWon || isGameLost) && (
             <div className="time-attack-result">
               <div>
                 <h2>
                   {isGameWon
                     ? 'Congratulations!'
+                    : hasGivenUp
+                    ? 'You gave up'
                     : timeRemaining === 0
                     ? "Time's up!"
                     : 'Out of guesses!'}
@@ -896,7 +959,7 @@ function App() {
                     ? 'You found the word!'
                     : `The word was ${activeSolution}.`}
                 </p>
-                {isGameLost && <button onClick={openMeaning}>Meaning</button>}
+                <button onClick={openMeaning}>Meaning</button>
                 <button onClick={startTimeAttack}>Retry</button>
                 <button onClick={returnToTitle}>Title</button>
               </div>
@@ -908,13 +971,19 @@ function App() {
             !isRevealing && (
               <div className="time-attack-result">
                 <div>
-                  <h2>{isGameWon ? 'Congratulations!' : 'Out of guesses!'}</h2>
+                  <h2>
+                    {isGameWon
+                      ? 'Congratulations!'
+                      : hasGivenUp
+                      ? 'You gave up'
+                      : 'Out of guesses!'}
+                  </h2>
                   <p>
                     {isGameWon
                       ? `You found the ${wordLength}-letter word!`
                       : `The word was ${activeSolution}.`}
                   </p>
-                  {isGameLost && <button onClick={openMeaning}>Meaning</button>}
+                  <button onClick={openMeaning}>Meaning</button>
                   {/* new word of the same length */}
                   <button onClick={() => startWordLengthMode(wordLength)}>
                     Play Again
@@ -976,7 +1045,7 @@ function App() {
                       : 'You ran out of hearts.'}
                   </p>
                   {isGameWon && <p>Time: {formattedChallengeTime}s</p>}
-                  {isGameLost && <button onClick={openMeaning}>Meaning</button>}
+                  <button onClick={openMeaning}>Meaning</button>
                   <button onClick={startChallenge}>Play Again</button>
                   <button onClick={returnToTitle}>Title</button>
                 </div>
