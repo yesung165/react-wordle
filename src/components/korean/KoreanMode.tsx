@@ -18,6 +18,9 @@ import { KoreanKeyboard } from './KoreanKeyboard'
 
 type Props = { onReturnToTitle: () => void }
 
+// how long after the IME ends a syllable its key press is still ignored
+const IME_KEY_GRACE_MS = 100
+
 // true for one keyboard consonant or vowel such as ㅎ or ㅏ
 const isSingleJamo = (value: string) =>
   (KOREAN_CONSONANTS as readonly string[]).includes(value) ||
@@ -43,6 +46,8 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
   const [wordLoadError, setWordLoadError] = useState(false)
   const [isCheckingWord, setIsCheckingWord] = useState(false)
   const isComposing = useRef(false)
+  // true for IME_KEY_GRACE_MS after the IME finishes or cancels a syllable
+  const imeJustEnded = useRef(false)
   const imeInput = useRef<HTMLInputElement>(null)
   const solutionJamoLength = flattenKoreanWord(solution).length
 
@@ -189,6 +194,12 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
     }
     const onCompositionEnd = (event: CompositionEvent) => {
       isComposing.current = false
+      // the key that ended the syllable may still arrive as a keydown right after;
+      // remember for a moment that the IME already handled it
+      imeJustEnded.current = true
+      window.setTimeout(() => {
+        imeJustEnded.current = false
+      }, IME_KEY_GRACE_MS)
       if (
         event.data &&
         Array.from(event.data).every((value) => /^[가-힣]$/.test(value))
@@ -201,12 +212,16 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
       }
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing || isComposing.current) return
+      // 229 = the IME is still processing this key
+      if (event.isComposing || isComposing.current || event.keyCode === 229)
+        return
       if (event.key === 'Enter') {
         event.preventDefault()
         onEnter()
       } else if (event.key === 'Backspace') {
         event.preventDefault()
+        // the IME already deleted a letter with this press: don't delete another
+        if (imeJustEnded.current) return
         onDelete()
       } else if (/^[a-z]$/i.test(event.key)) {
         // The Korean-mode board only receives completed Hangul IME input.
