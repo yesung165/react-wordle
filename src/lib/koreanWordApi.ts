@@ -74,9 +74,34 @@ const proxyUrl = process.env.REACT_APP_KOREAN_DICTIONARY_PROXY_URL
 type KoreanDictionaryItem = {
   word: string
   partOfSpeech: string
+  definitions: string[]
+}
+
+// one meaning of a word, for the Meaning popup
+export type KoreanMeaning = {
+  partOfSpeech: string
+  definition: string
 }
 
 const validKoreanWordCache = new Map<string, boolean>()
+// meanings of every word seen in a search, so the answer's Meaning needs no new request
+const meaningCache = new Map<string, KoreanMeaning[]>()
+
+const rememberMeanings = (items: KoreanDictionaryItem[]) => {
+  // a word can appear as several entries (사과 apple / 사과 apology): join them
+  const found = new Map<string, KoreanMeaning[]>()
+  items.forEach(({ word, partOfSpeech, definitions }) => {
+    const meanings = found.get(word) ?? []
+    definitions.forEach((definition) =>
+      meanings.push({ partOfSpeech, definition })
+    )
+    found.set(word, meanings)
+  })
+  // keep what was saved first so later searches don't add duplicates
+  found.forEach((meanings, word) => {
+    if (!meaningCache.has(word)) meaningCache.set(word, meanings)
+  })
+}
 
 const normaliseWord = (word: string) => word.normalize('NFC').trim()
 
@@ -107,6 +132,10 @@ const parseDictionaryResponse = (xml: string): KoreanDictionaryItem[] => {
       {
         word,
         partOfSpeech: item.querySelector('pos')?.textContent?.trim() ?? '',
+        // each <sense> holds one <definition>
+        definitions: Array.from(item.querySelectorAll('sense definition'))
+          .map((node) => node.textContent?.trim() ?? '')
+          .filter((definition) => definition !== ''),
       },
     ]
   })
@@ -147,6 +176,7 @@ const randomSearchSeed = () =>
 export const getRandomKoreanWord = async (length: number) => {
   for (let attempt = 0; attempt < MAX_RANDOM_ATTEMPTS; attempt += 1) {
     const entries = await searchKoreanDictionary(randomSearchSeed(), 100)
+    rememberMeanings(entries)
     const candidates = entries.filter(
       ({ word }) => isHangulWord(word) && Array.from(word).length === length
     )
@@ -173,4 +203,16 @@ export const isValidKoreanWord = async (word: string) => {
   )
   validKoreanWordCache.set(normalised, isValid)
   return isValid
+}
+
+// Returns the dictionary meanings of a word. Uses meanings saved when the
+// answer was picked; searches the dictionary only if none were saved.
+export const getKoreanMeanings = async (word: string) => {
+  const normalised = normaliseWord(word)
+  const cached = meaningCache.get(normalised)
+  if (cached && cached.length > 0) return cached
+
+  const entries = await searchKoreanDictionary(normalised)
+  rememberMeanings(entries.filter((entry) => entry.word === normalised))
+  return meaningCache.get(normalised) ?? []
 }

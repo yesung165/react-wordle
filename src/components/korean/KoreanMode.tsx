@@ -7,12 +7,18 @@ import {
   flattenKoreanWord,
   getKoreanGuessStatuses,
 } from '../../lib/korean'
-import { getRandomKoreanWord, isValidKoreanWord } from '../../lib/koreanWordApi'
+import {
+  KoreanMeaning,
+  getKoreanMeanings,
+  getRandomKoreanWord,
+  isValidKoreanWord,
+} from '../../lib/koreanWordApi'
 import { CharStatus } from '../../lib/statuses'
 import { KoreanInfoModal } from '../modals/KoreanInfoModal'
 import { Navbar } from '../navbar/Navbar'
 import { KoreanGrid } from './KoreanGrid'
 import { KoreanKeyboard } from './KoreanKeyboard'
+import { KoreanMeaningModal } from './KoreanMeaningModal'
 
 type Props = { onReturnToTitle: () => void }
 
@@ -52,6 +58,11 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
   const [isLoadingWord, setIsLoadingWord] = useState(true)
   const [wordLoadError, setWordLoadError] = useState(false)
   const [isCheckingWord, setIsCheckingWord] = useState(false)
+  // Meaning popup on the result card
+  const [isMeaningOpen, setIsMeaningOpen] = useState(false)
+  const [meanings, setMeanings] = useState<KoreanMeaning[] | null>(null)
+  const [isMeaningLoading, setIsMeaningLoading] = useState(false)
+  const [hasMeaningError, setHasMeaningError] = useState(false)
   // true for IME_KEY_GRACE_MS after the IME finishes a syllable
   const imeJustEnded = useRef(false)
   // true when Enter was pressed while a syllable was still being typed
@@ -73,6 +84,7 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
     setIsGameWon(false)
     setIsGameLost(false)
     setHasGivenUp(false)
+    setIsMeaningOpen(false)
     setIsLoadingWord(true)
     setWordLoadError(false)
     try {
@@ -98,6 +110,22 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
   }, [loadNewWord])
 
   const focusIme = useCallback(() => imeInput.current?.focus(), [])
+
+  // show the answer's dictionary meanings
+  const openMeaning = async () => {
+    setIsMeaningOpen(true)
+    setMeanings(null)
+    setHasMeaningError(false)
+    setIsMeaningLoading(true)
+    try {
+      setMeanings(await getKoreanMeanings(solution))
+    } catch (error) {
+      console.error(error)
+      setHasMeaningError(true)
+    } finally {
+      setIsMeaningLoading(false)
+    }
+  }
 
   // on-screen keyboard: add one jamo at the end
   const onJamo = (jamo: string) => {
@@ -313,6 +341,9 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
                 : '도전 종료'}
             </h2>
             <p>{isGameWon ? '훌륭해요!' : `정답은 ${solution}입니다.`}</p>
+            <button onClick={openMeaning} type="button">
+              Meaning
+            </button>
             <button onClick={restart} type="button">
               다시 하기
             </button>
@@ -322,6 +353,14 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
           </div>
         </div>
       )}
+      <KoreanMeaningModal
+        isOpen={isMeaningOpen}
+        word={solution}
+        meanings={meanings}
+        isLoading={isMeaningLoading}
+        hasError={hasMeaningError}
+        onClose={() => setIsMeaningOpen(false)}
+      />
     </div>
   )
 }
