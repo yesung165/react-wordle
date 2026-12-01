@@ -9,8 +9,8 @@ export const KoreanInfoModal = ({ isOpen, handleClose }: Props) => (
   <BaseModal title="한글 모드 안내" isOpen={isOpen} handleClose={handleClose}>
     <div className="space-y-3 text-left text-sm text-gray-500 dark:text-gray-300">
       <p>
-        여섯 번 안에 숨은 한글 단어를 맞혀 보세요. 단어의 음절 수와
-        자모(초성·중성·종성) 구조가 정답과 같아야 입력할 수 있습니다.
+        여섯 번 안에 숨은 한글 단어를 맞혀 보세요. 칸을 모두 채우면 사전에 있는
+        단어인지 확인합니다.
       </p>
       <p>
         입력한 자모의 색으로 정답과의 거리를 확인하세요. 초록색은 정확한 자모와

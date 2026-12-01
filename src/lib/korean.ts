@@ -161,8 +161,45 @@ export const decomposeKoreanWord = (word: string) =>
 export const flattenKoreanWord = (word: string) =>
   decomposeKoreanWord(word).flat()
 
+// Splits any typed text into single jamo: full syllables (과 → ㄱㅗㅏ),
+// loose jamo (ㅎ, ㅘ → ㅗㅏ, ㄳ → ㄱㅅ); everything else is skipped.
+export const flattenKoreanText = (text: string): string[] =>
+  Array.from(text).flatMap((char) => {
+    if (isHangulSyllable(char)) return decomposeKoreanSyllable(char)
+    if (/^[ㄱ-ㅣ]$/.test(char)) {
+      return [...(COMPOUND_VOWELS[char] ?? COMPOUND_FINALS[char] ?? [char])]
+    }
+    return []
+  })
+
 export const getKoreanWordShape = (word: string): KoreanWordShape =>
   decomposeKoreanWord(word).map((syllable) => syllable.length)
+
+// Builds a word from jamo typed into the answer's syllable boxes, one box group
+// per syllable. Returns null when a group can't make a real Hangul syllable
+// (e.g. ㅏㅅ); such a guess can't be in the dictionary anyway.
+export const composeKoreanGuess = (
+  jamo: readonly string[],
+  solution: string
+) => {
+  let start = 0
+  const syllables: string[] = []
+  for (const count of getKoreanWordShape(solution)) {
+    const group = jamo.slice(start, start + count)
+    start += count
+    const syllable = composeKoreanJamo(group)
+    // must be exactly one syllable that uses every jamo in its group
+    if (
+      !syllable ||
+      Array.from(syllable).length !== 1 ||
+      flattenKoreanWord(syllable).join('') !== group.join('')
+    ) {
+      return null
+    }
+    syllables.push(syllable)
+  }
+  return syllables.join('')
+}
 
 export const sameKoreanWordShape = (first: string, second: string) => {
   const firstShape = getKoreanWordShape(first)
