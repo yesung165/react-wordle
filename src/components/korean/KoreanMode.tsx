@@ -48,6 +48,10 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
   const isComposing = useRef(false)
   // true for IME_KEY_GRACE_MS after the IME finishes or cancels a syllable
   const imeJustEnded = useRef(false)
+  // true when Enter was pressed while a syllable was still being typed
+  const enterAfterIme = useRef(false)
+  // bumped to submit; the effect below then runs onEnter with the latest letters
+  const [submitRequest, setSubmitRequest] = useState(0)
   const imeInput = useRef<HTMLInputElement>(null)
   const solutionJamoLength = flattenKoreanWord(solution).length
 
@@ -164,9 +168,17 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
     solutionJamoLength,
   ])
 
+  // always call the newest onEnter, so a submit sees the syllable just added
+  const onEnterRef = useRef(onEnter)
+  onEnterRef.current = onEnter
+  useEffect(() => {
+    if (submitRequest > 0) onEnterRef.current()
+  }, [submitRequest])
+
   useEffect(() => {
     const onCompositionStart = () => {
       isComposing.current = true
+      enterAfterIme.current = false
       setComposingJamo([])
     }
     const onCompositionUpdate = (event: CompositionEvent) => {
@@ -210,15 +222,27 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
       if (event.target instanceof HTMLInputElement) {
         event.target.value = ''
       }
+      // Enter was pressed mid-syllable: submit now that the syllable is added
+      if (enterAfterIme.current) {
+        enterAfterIme.current = false
+        setSubmitRequest((count) => count + 1)
+      }
     }
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Enter') {
+        event.preventDefault()
+        if (event.isComposing || isComposing.current) {
+          // the IME finishes the syllable first; submit on compositionend
+          enterAfterIme.current = true
+        } else {
+          setSubmitRequest((count) => count + 1)
+        }
+        return
+      }
       // 229 = the IME is still processing this key
       if (event.isComposing || isComposing.current || event.keyCode === 229)
         return
-      if (event.key === 'Enter') {
-        event.preventDefault()
-        onEnter()
-      } else if (event.key === 'Backspace') {
+      if (event.key === 'Backspace') {
         event.preventDefault()
         // the IME already deleted a letter with this press: don't delete another
         if (imeJustEnded.current) return
@@ -238,7 +262,7 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
       window.removeEventListener('compositionend', onCompositionEnd)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [appendJamo, currentJamo.length, onDelete, onEnter, solutionJamoLength])
+  }, [appendJamo, currentJamo.length, onDelete, solutionJamoLength])
 
   const statuses = useMemo(() => {
     const result: Record<string, CharStatus> = {}
