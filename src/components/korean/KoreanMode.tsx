@@ -48,6 +48,7 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
   const [message, setMessage] = useState('')
   const [isGameWon, setIsGameWon] = useState(false)
   const [isGameLost, setIsGameLost] = useState(false)
+  const [hasGivenUp, setHasGivenUp] = useState(false) // player pressed give up
   const [isLoadingWord, setIsLoadingWord] = useState(true)
   const [wordLoadError, setWordLoadError] = useState(false)
   const [isCheckingWord, setIsCheckingWord] = useState(false)
@@ -71,6 +72,7 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
     setMessage('')
     setIsGameWon(false)
     setIsGameLost(false)
+    setHasGivenUp(false)
     setIsLoadingWord(true)
     setWordLoadError(false)
     try {
@@ -259,6 +261,19 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
         type="text"
         value={typed}
       />
+      {/* give up: end the game as a loss and show the answer */}
+      {solution && !isInputBlocked && (
+        <button
+          className="korean-retry-button"
+          onClick={() => {
+            setHasGivenUp(true)
+            setIsGameLost(true)
+          }}
+          type="button"
+        >
+          포기하기
+        </button>
+      )}
       {message && <p className="korean-mode-message">{message}</p>}
       {solution && (
         <div onClick={focusIme} role="presentation">
@@ -290,7 +305,13 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
       {isFinished && !isRevealing && (
         <div className="time-attack-result" role="dialog" aria-modal="true">
           <div>
-            <h2>{isGameWon ? '정답입니다!' : '도전 종료'}</h2>
+            <h2>
+              {isGameWon
+                ? '정답입니다!'
+                : hasGivenUp
+                ? '포기했어요'
+                : '도전 종료'}
+            </h2>
             <p>{isGameWon ? '훌륭해요!' : `정답은 ${solution}입니다.`}</p>
             <button onClick={restart} type="button">
               다시 하기
