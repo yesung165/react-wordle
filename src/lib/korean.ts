@@ -161,16 +161,51 @@ export const decomposeKoreanWord = (word: string) =>
 export const flattenKoreanWord = (word: string) =>
   decomposeKoreanWord(word).flat()
 
-// Splits any typed text into single jamo: full syllables (과 → ㄱㅗㅏ),
-// loose jamo (ㅎ, ㅘ → ㅗㅏ, ㄳ → ㄱㅅ); everything else is skipped.
-export const flattenKoreanText = (text: string): string[] =>
-  Array.from(text).flatMap((char) => {
-    if (isHangulSyllable(char)) return decomposeKoreanSyllable(char)
-    if (/^[ㄱ-ㅣ]$/.test(char)) {
-      return [...(COMPOUND_VOWELS[char] ?? COMPOUND_FINALS[char] ?? [char])]
-    }
-    return []
-  })
+// Standard Korean keyboard (두벌식): physical key → jamo.
+// Uses the key's position (event.code), so it works whether the computer's
+// keyboard is set to Korean or English.
+const KEY_TO_JAMO: Record<string, string> = {
+  KeyQ: 'ㅂ',
+  KeyW: 'ㅈ',
+  KeyE: 'ㄷ',
+  KeyR: 'ㄱ',
+  KeyT: 'ㅅ',
+  KeyY: 'ㅛ',
+  KeyU: 'ㅕ',
+  KeyI: 'ㅑ',
+  KeyO: 'ㅐ',
+  KeyP: 'ㅔ',
+  KeyA: 'ㅁ',
+  KeyS: 'ㄴ',
+  KeyD: 'ㅇ',
+  KeyF: 'ㄹ',
+  KeyG: 'ㅎ',
+  KeyH: 'ㅗ',
+  KeyJ: 'ㅓ',
+  KeyK: 'ㅏ',
+  KeyL: 'ㅣ',
+  KeyZ: 'ㅋ',
+  KeyX: 'ㅌ',
+  KeyC: 'ㅊ',
+  KeyV: 'ㅍ',
+  KeyB: 'ㅠ',
+  KeyN: 'ㅜ',
+  KeyM: 'ㅡ',
+}
+// keys that give a different jamo with Shift (ㄲ ㄸ ㅃ ㅆ ㅉ ㅒ ㅖ)
+const SHIFT_KEY_TO_JAMO: Record<string, string> = {
+  KeyQ: 'ㅃ',
+  KeyW: 'ㅉ',
+  KeyE: 'ㄸ',
+  KeyR: 'ㄲ',
+  KeyT: 'ㅆ',
+  KeyO: 'ㅒ',
+  KeyP: 'ㅖ',
+}
+
+// One key press → one jamo (or undefined for keys that aren't letters)
+export const jamoFromKey = (code: string, shiftKey: boolean) =>
+  (shiftKey && SHIFT_KEY_TO_JAMO[code]) || KEY_TO_JAMO[code]
 
 export const getKoreanWordShape = (word: string): KoreanWordShape =>
   decomposeKoreanWord(word).map((syllable) => syllable.length)

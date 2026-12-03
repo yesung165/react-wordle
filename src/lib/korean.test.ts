@@ -3,6 +3,7 @@ import {
   decomposeKoreanSyllable,
   getKoreanGuessStatuses,
   getKoreanWordShape,
+  jamoFromKey,
 } from './korean'
 
 describe('Korean word utilities', () => {
@@ -29,5 +30,16 @@ describe('Korean word utilities', () => {
       'absent',
       'correct',
     ])
+  })
+})
+
+describe('jamoFromKey', () => {
+  it('turns one physical key into one jamo', () => {
+    expect(jamoFromKey('KeyR', false)).toBe('ㄱ')
+    expect(jamoFromKey('KeyR', true)).toBe('ㄲ')
+    expect(jamoFromKey('KeyK', false)).toBe('ㅏ')
+    expect(jamoFromKey('KeyK', true)).toBe('ㅏ') // no shifted form
+    expect(jamoFromKey('KeyP', true)).toBe('ㅖ')
+    expect(jamoFromKey('Digit1', false)).toBeUndefined()
   })
 })

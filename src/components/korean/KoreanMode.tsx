@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_CHALLENGES, REVEAL_TIME_MS } from '../../constants/settings'
 import {
   composeKoreanGuess,
-  flattenKoreanText,
   flattenKoreanWord,
   getKoreanGuessStatuses,
+  jamoFromKey,
 } from '../../lib/korean'
 import {
   KoreanMeaning,
@@ -22,22 +22,6 @@ import { KoreanMeaningModal } from './KoreanMeaningModal'
 
 type Props = { onReturnToTitle: () => void }
 
-// how long after the IME ends a syllable its key press is still ignored
-const IME_KEY_GRACE_MS = 100
-// two Enter presses closer than this count as one (some browsers send two)
-const SUBMIT_GAP_MS = 150
-
-// removes the last jamo from typed text: 사과 → 사ㄱㅗ
-const dropLastJamo = (text: string) => {
-  const chars = Array.from(text)
-  while (chars.length > 0) {
-    const last = chars.pop() as string
-    const jamo = flattenKoreanText(last)
-    if (jamo.length > 0) return chars.join('') + jamo.slice(0, -1).join('')
-  }
-  return ''
-}
-
 const statusWeight: Record<CharStatus, number> = {
   absent: 0,
   present: 1,
@@ -48,8 +32,8 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
   const [isInfoModalOpen, setIsInfoModalOpen] = useState(false)
   const [solution, setSolution] = useState('')
   const [guesses, setGuesses] = useState<string[]>([])
-  // everything typed in the hidden text box; the board shows it as jamo
-  const [typed, setTyped] = useState('')
+  // the jamo typed in the current row, one per box
+  const [currentJamo, setCurrentJamo] = useState<string[]>([])
   const [isRevealing, setIsRevealing] = useState(false)
   const [message, setMessage] = useState('')
   const [isGameWon, setIsGameWon] = useState(false)
@@ -65,14 +49,7 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
   const [hasMeaningError, setHasMeaningError] = useState(false)
   const [isPresentationAnswerVisible, setIsPresentationAnswerVisible] =
     useState(false)
-  // true for IME_KEY_GRACE_MS after the IME finishes a syllable
-  const imeJustEnded = useRef(false)
-  // true when Enter was pressed while a syllable was still being typed
-  const enterAfterIme = useRef(false)
-  const lastSubmitAt = useRef(0)
-  const imeInput = useRef<HTMLInputElement>(null)
   const solutionJamoLength = flattenKoreanWord(solution).length
-  const currentJamo = useMemo(() => flattenKoreanText(typed), [typed])
   const isFinished = isGameWon || isGameLost
   const isInputBlocked =
     isFinished || isRevealing || isLoadingWord || isCheckingWord
@@ -80,7 +57,7 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
   const loadNewWord = useCallback(async () => {
     setSolution('')
     setGuesses([])
-    setTyped('')
+    setCurrentJamo([])
     setIsRevealing(false)
     setMessage('')
     setIsGameWon(false)
@@ -112,19 +89,6 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
     void loadNewWord()
   }, [loadNewWord])
 
-  // The hidden input can retain an old selection after an on-screen key or a
-  // re-render. Korean IMEs then insert the next composed syllable at that
-  // selection (which made words such as "자기" appear as "기자"). Always
-  // append physical-keyboard input to the current text instead.
-  const focusIme = useCallback(() => {
-    const input = imeInput.current
-    if (!input) return
-
-    input.focus()
-    const end = input.value.length
-    input.setSelectionRange(end, end)
-  }, [])
-
   // show the answer's dictionary meanings
   const openMeaning = async () => {
     setIsMeaningOpen(true)
@@ -141,31 +105,29 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
     }
   }
 
-  // on-screen keyboard: add one jamo at the end
+  // one jamo into the next empty box
+  // (updates use `current` so fast key presses never read old letters)
   const onJamo = (jamo: string) => {
-    if (isInputBlocked || currentJamo.length >= solutionJamoLength) return
-    setTyped((text) => text + jamo)
+    if (isInputBlocked) return
+    setCurrentJamo((current) =>
+      current.length >= solutionJamoLength ? current : [...current, jamo]
+    )
   }
 
-  // remove one jamo (on-screen ⌫ and physical Backspace)
+  // empty the last filled box
   const onDelete = () => {
     if (isInputBlocked) return
-    setTyped((text) => dropLastJamo(text))
+    setCurrentJamo((current) => current.slice(0, -1))
   }
 
   const onEnter = async () => {
     if (isInputBlocked) return
-    // ignore the second Enter some browsers send for one press
-    if (Date.now() - lastSubmitAt.current < SUBMIT_GAP_MS) return
-    lastSubmitAt.current = Date.now()
-    // read the text box directly so a just-finished syllable is included
-    const jamo = flattenKoreanText(imeInput.current?.value ?? typed)
-    if (jamo.length !== solutionJamoLength) {
+    if (currentJamo.length !== solutionJamoLength) {
       setMessage('정답과 같은 수의 자모를 입력해 주세요.')
       return
     }
     // any jamo can go in any box; only the dictionary decides if it's a word
-    const guess = composeKoreanGuess(jamo, solution)
+    const guess = composeKoreanGuess(currentJamo, solution)
     if (!guess) {
       setMessage('사전에 없는 단어입니다.')
       return
@@ -188,7 +150,7 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
 
     const nextGuesses = [...guesses, guess]
     setGuesses(nextGuesses)
-    setTyped('')
+    setCurrentJamo([])
     setMessage('')
     setIsRevealing(true)
     window.setTimeout(
@@ -202,31 +164,32 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
     }
   }
 
-  // the timer below may run after a re-render: always use the newest onEnter
-  const onEnterRef = useRef(onEnter)
-  onEnterRef.current = onEnter
+  // the key listener below always calls the newest versions of these
+  const latest = useRef({ onEnter, onDelete, onJamo, isInputBlocked })
+  latest.current = { onEnter, onDelete, onJamo, isInputBlocked }
 
-  // typing anywhere on the page goes into the hidden text box
+  // Physical keyboard: one key = one box. The key's position is turned into a
+  // jamo (R → ㄱ, Shift+R → ㄲ), so the computer's Korean IME never gets involved.
   useEffect(() => {
-    const onWindowKeyDown = (event: KeyboardEvent) => {
-      if (isInfoModalOpen || event.metaKey || event.ctrlKey) return
-      const input = imeInput.current
-      if (!input) return
-
-      if (document.activeElement !== input) input.focus()
-
-      // Do this before the browser starts a new IME composition. A hidden
-      // input may keep a stale caret at index 0 even while focused; without
-      // this, the next syllable is inserted before the existing text.
-      // Never move it during an active composition, because that interrupts
-      // the syllable the IME is currently assembling.
-      if (!event.isComposing) {
-        const end = input.value.length
-        input.setSelectionRange(end, end)
+    const onKeyDown = (event: KeyboardEvent) => {
+      const { onEnter, onDelete, onJamo, isInputBlocked } = latest.current
+      if (isInfoModalOpen || isInputBlocked) return
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.key === 'Enter') {
+        event.preventDefault() // also stops a focused button being clicked
+        onEnter()
+      } else if (event.key === 'Backspace') {
+        event.preventDefault()
+        onDelete()
+      } else {
+        const jamo = jamoFromKey(event.code, event.shiftKey)
+        if (!jamo) return
+        event.preventDefault()
+        onJamo(jamo)
       }
     }
-    window.addEventListener('keydown', onWindowKeyDown, true)
-    return () => window.removeEventListener('keydown', onWindowKeyDown, true)
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [isInfoModalOpen])
 
   const statuses = useMemo(() => {
@@ -269,53 +232,6 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
           새 단어 다시 불러오기
         </button>
       )}
-      <input
-        aria-label="한글 키보드 입력"
-        autoComplete="off"
-        autoFocus
-        className="korean-ime-input"
-        onChange={(event) => {
-          const text = event.target.value
-          // once every box is full, ignore any more typing
-          if (isInputBlocked) return
-          if (flattenKoreanText(text).length > solutionJamoLength) return
-          setTyped(text)
-        }}
-        onCompositionEnd={() => {
-          imeJustEnded.current = true
-          window.setTimeout(() => {
-            imeJustEnded.current = false
-          }, IME_KEY_GRACE_MS)
-          // Enter was pressed mid-syllable: submit once the syllable is in
-          if (enterAfterIme.current) {
-            enterAfterIme.current = false
-            window.setTimeout(() => onEnterRef.current(), 0)
-          }
-        }}
-        onKeyDown={(event) => {
-          const composing = event.nativeEvent.isComposing
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            if (composing) {
-              enterAfterIme.current = true
-            } else {
-              enterAfterIme.current = false
-              onEnter()
-            }
-          } else if (event.key === 'Backspace') {
-            // while a syllable is being typed the IME deletes one jamo itself
-            if (composing || event.keyCode === 229) return
-            event.preventDefault()
-            // the IME already deleted a jamo with this press
-            if (imeJustEnded.current) return
-            onDelete()
-          }
-        }}
-        ref={imeInput}
-        spellCheck={false}
-        type="text"
-        value={typed}
-      />
       {/* give up: end the game as a loss and show the answer */}
       {solution && !isInputBlocked && (
         <div className="flex flex-col items-center gap-2">
@@ -345,30 +261,19 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
       )}
       {message && <p className="korean-mode-message">{message}</p>}
       {solution && (
-        <div onClick={focusIme} role="presentation">
-          <KoreanGrid
-            currentJamo={currentJamo}
-            currentRowClassName={message ? 'jiggle' : ''}
-            guesses={guesses}
-            isRevealing={isRevealing}
-            solution={solution}
-          />
-        </div>
+        <KoreanGrid
+          currentJamo={currentJamo}
+          currentRowClassName={message ? 'jiggle' : ''}
+          guesses={guesses}
+          isRevealing={isRevealing}
+          solution={solution}
+        />
       )}
       <KoreanKeyboard
         isDisabled={isInputBlocked}
-        onDelete={() => {
-          onDelete()
-          focusIme()
-        }}
-        onEnter={() => {
-          onEnter()
-          focusIme()
-        }}
-        onJamo={(jamo) => {
-          onJamo(jamo)
-          focusIme()
-        }}
+        onDelete={onDelete}
+        onEnter={onEnter}
+        onJamo={onJamo}
         statuses={statuses}
       />
       {isFinished && !isRevealing && (
