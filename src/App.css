@@ -472,3 +472,117 @@ html.dark {
     gap: 0.12rem;
   }
 }
+
+/* ============================================================
+   Neon theme (dark mode only; light mode is unchanged)
+   `html.dark` makes these rules win over the Tailwind classes.
+   High contrast tiles (orange / cyan) keep their own colors.
+   ============================================================ */
+
+:root {
+  --bg: #020817;
+  --neon-cyan: #00d9ff;
+  --neon-blue: #087cff;
+  --neon-green: #00ffe1;
+  --neon-gold: #ffc247;
+
+  --glow-cyan: 0 0 5px #00d9ff, 0 0 12px #00d9ff, 0 0 25px #00d9ff99,
+    0 0 45px #00d9ff55;
+  --glow-green: 0 0 8px var(--neon-green), 0 0 20px #00ffe188,
+    0 0 40px #00ffe155;
+  --glow-gold: 0 0 8px var(--neon-gold), 0 0 25px #ffc24777;
+}
+
+html.dark {
+  background: radial-gradient(ellipse at center, #071b38 0%, #020817 75%) fixed;
+  color: white;
+  min-height: 100vh;
+  /* colors the tile flip animation (index.css) passes through */
+  --default-cell-bg-color: #091a35;
+  --default-cell-border-color: #315a91;
+  --absent-cell-bg-color: #0a1222;
+  --correct-cell-bg-color: #003c48;
+  --present-cell-bg-color: #49300a;
+}
+
+/* --- Title --- */
+html.dark .mode-title-screen h1 {
+  color: #b9f5ff;
+  text-shadow: 0 0 5px #00d9ff, 0 0 15px #00d9ff, 0 0 35px #007cff;
+}
+
+/* --- Tiles: English modes (Cell.tsx) and Korean mode (KoreanGrid.tsx) --- */
+html.dark .wordle-tile,
+html.dark .korean-cell {
+  background: #091a35;
+  border: 1px solid #315a91;
+  border-radius: 10px;
+  color: white;
+  transition: all 0.25s ease;
+}
+
+/* typed, not checked yet */
+html.dark .wordle-tile.active,
+html.dark .korean-cell-filled {
+  border-color: var(--neon-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+html.dark .wordle-tile.correct:not(.bg-orange-500),
+html.dark .korean-cell-correct {
+  background: #003c48;
+  border: 2px solid var(--neon-green);
+  box-shadow: var(--glow-green);
+}
+
+html.dark .wordle-tile.present:not(.bg-cyan-500),
+html.dark .korean-cell-present {
+  background: #49300a;
+  border: 2px solid var(--neon-gold);
+  box-shadow: var(--glow-gold);
+}
+
+/* not in the word: dimmed, no glow */
+html.dark .wordle-tile.absent,
+html.dark .korean-cell-absent {
+  background: #0a1222;
+  border-color: #1c2b44;
+  color: #6b7f9e;
+}
+
+/* --- Keyboard keys: English (Key.tsx) and Korean (KoreanKeyboard.tsx) --- */
+html.dark .wordle-key,
+html.dark .korean-keyboard button {
+  background: #0d2244;
+  border: 1px solid #315a91;
+  border-radius: 8px;
+  color: white;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+html.dark .wordle-key:hover,
+html.dark .korean-keyboard button:not(:disabled):hover {
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 6px #00d9ff, 0 0 14px #00d9ff77;
+}
+
+html.dark .wordle-key.key-correct:not(.bg-orange-500),
+html.dark .korean-keyboard .korean-key-correct {
+  background: #003c48;
+  border-color: var(--neon-green);
+  box-shadow: 0 0 6px var(--neon-green);
+}
+
+html.dark .wordle-key.key-present:not(.bg-cyan-500),
+html.dark .korean-keyboard .korean-key-present {
+  background: #49300a;
+  border-color: var(--neon-gold);
+  box-shadow: 0 0 6px var(--neon-gold);
+}
+
+html.dark .wordle-key.key-absent,
+html.dark .korean-keyboard .korean-key-absent {
+  background: #0a1222;
+  border-color: #1c2b44;
+  color: #4b5d7a;
+}
