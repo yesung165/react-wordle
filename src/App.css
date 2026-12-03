@@ -586,3 +586,302 @@ html.dark .korean-keyboard .korean-key-absent {
   border-color: #1c2b44;
   color: #4b5d7a;
 }
+
+/* --- Supporting interface: keep dialogs, notices and controls in the same neon system --- */
+html.dark .navbar {
+  border-bottom: 1px solid #1c4f7a;
+  box-shadow: 0 7px 22px -18px #00d9ff;
+}
+
+html.dark .navbar hr {
+  border-color: transparent;
+}
+
+html.dark .navbar p {
+  color: #b9f5ff;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 9px #00d9ff88;
+}
+
+html.dark .navbar button,
+html.dark .navbar svg.cursor-pointer,
+html.dark .mode-title-info {
+  color: #b9f5ff;
+  filter: drop-shadow(0 0 4px #00d9ff99);
+}
+
+html.dark .navbar button:hover svg,
+html.dark .navbar svg.cursor-pointer:hover,
+html.dark .mode-title-info:hover {
+  color: white;
+  filter: drop-shadow(0 0 7px var(--neon-cyan));
+}
+
+html.dark .mode-title-screen p {
+  color: #9bb8d8;
+}
+
+html.dark .mode-title-screen button:not(.mode-title-info),
+html.dark .time-attack-result button,
+html.dark .korean-retry-button {
+  border-color: var(--neon-cyan);
+  background: linear-gradient(135deg, #0e2c53, #091a35);
+  color: #e9fbff;
+  box-shadow: inset 0 0 12px #00d9ff22, 0 0 8px #00d9ff88;
+}
+
+html.dark .mode-title-screen button:not(.mode-title-info) {
+  transition: background 100ms ease-out, border-color 210ms ease-out,
+    box-shadow 150ms ease-out, color 210ms ease-out, transform 210ms ease-out;
+}
+
+html.dark .mode-title-screen button:not(.mode-title-info):hover,
+html.dark .time-attack-result button:hover,
+html.dark .korean-retry-button:hover {
+  background: linear-gradient(135deg, #124577, #0c2a51);
+  box-shadow: inset 0 0 16px #00d9ff33, var(--glow-cyan);
+  transform: translateY(-1px);
+}
+
+html.dark .mode-title-screen button:not(.mode-title-info):hover {
+  transition-timing-function: ease-in;
+}
+
+/* Headless UI modal panel: it remains a bright panel, now with a white/cyan halo. */
+html.dark .inline-block.transform.overflow-hidden.rounded-lg {
+  border: 1px solid #e9fbff;
+  background: linear-gradient(145deg, #ffffff, #dff8ff) !important;
+  color: #10203b;
+  box-shadow: 0 0 6px #ffffff, 0 0 18px #b9f5ff, 0 0 42px #00d9ff99,
+    0 0 80px #087cff55;
+}
+
+html.dark .fixed.inset-0.min-h-screen.bg-gray-500 {
+  background: rgba(1, 8, 24, 0.82) !important;
+  backdrop-filter: blur(4px);
+}
+
+html.dark .inline-block.transform.overflow-hidden.rounded-lg .text-gray-900,
+html.dark .inline-block.transform.overflow-hidden.rounded-lg .text-gray-100,
+html.dark .inline-block.transform.overflow-hidden.rounded-lg .text-gray-500,
+html.dark .inline-block.transform.overflow-hidden.rounded-lg .text-gray-300,
+html.dark .inline-block.transform.overflow-hidden.rounded-lg .dark\:text-white {
+  color: #183353 !important;
+}
+
+html.dark .inline-block.transform.overflow-hidden.rounded-lg h3,
+html.dark .inline-block.transform.overflow-hidden.rounded-lg h4 {
+  color: #075f86 !important;
+  text-shadow: 0 0 10px #00d9ff55;
+}
+
+html.dark .inline-block.transform.overflow-hidden.rounded-lg button {
+  border-color: #087cff;
+  color: #075f86;
+}
+
+html.dark .inline-block.transform.overflow-hidden.rounded-lg button:hover {
+  background-color: #c9f5ff;
+  box-shadow: 0 0 10px #00d9ff99;
+}
+
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  > button.absolute.right-4.top-4 {
+  z-index: 1;
+  border: 0;
+  border-radius: 9999px;
+  background: #075f86;
+  color: white;
+  box-shadow: 0 0 5px #fff, 0 0 12px #00d9ff;
+}
+
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  > button.absolute.right-4.top-4
+  svg {
+  stroke: #fff !important;
+  filter: drop-shadow(0 0 3px #fff);
+}
+
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  > button.absolute.right-4.top-4:hover {
+  background: #0b7caf;
+  box-shadow: 0 0 7px #fff, 0 0 18px #00d9ff, 0 0 30px #087cff99;
+}
+
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  button.bg-indigo-600,
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  button.border-indigo-600 {
+  background: #075f86;
+  color: white;
+  box-shadow: 0 0 10px #00d9ff88;
+}
+
+html.dark .inline-block.transform.overflow-hidden.rounded-lg .bg-green-400 {
+  background: #00bfa5;
+  box-shadow: 0 0 9px #00ffe1;
+}
+
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  .bg-white.rounded-full {
+  border: 1px solid #b9f5ff;
+  box-shadow: 0 0 7px #fff, 0 0 13px #00d9ff;
+}
+
+/* The How to play examples sit on a bright modal, so neutral tiles need their
+   own light surface instead of inheriting the dark game-board tile color. */
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  .wordle-tile:not(.correct):not(.present):not(.absent) {
+  background: #f8fdff !important;
+  border-color: #4ba9cf;
+  color: #10203b !important;
+  box-shadow: inset 0 0 8px #00d9ff1f, 0 0 5px #00d9ff66;
+}
+
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  .wordle-tile:not(.correct):not(.present):not(.absent)
+  .letter-container {
+  color: #10203b;
+  text-shadow: none;
+}
+
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  .wordle-tile.correct,
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  .wordle-tile.present,
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  .wordle-tile.absent {
+  color: white;
+}
+
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  .wordle-tile.correct
+  .letter-container,
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  .wordle-tile.present
+  .letter-container,
+html.dark
+  .inline-block.transform.overflow-hidden.rounded-lg
+  .wordle-tile.absent
+  .letter-container {
+  color: #fff;
+  text-shadow: 0 0 4px #fff, 0 0 9px #b9f5ff, 0 0 15px #00d9ff;
+}
+
+html.dark .time-attack-result,
+html.dark .word-learning-modal {
+  background: rgba(1, 8, 24, 0.82);
+  backdrop-filter: blur(5px);
+}
+
+html.dark .time-attack-result > div,
+html.dark .word-learning-card {
+  border: 1px solid #f4fdff;
+  background: linear-gradient(145deg, #ffffff, #dff8ff);
+  color: #10203b;
+  box-shadow: 0 0 7px #fff, 0 0 20px #b9f5ff, 0 0 50px #00d9ff99;
+}
+
+html.dark .time-attack-result h2,
+html.dark .word-learning-card h2 {
+  color: #075f86;
+  text-shadow: 0 0 10px #00d9ff66;
+}
+
+html.dark .word-learning-card h3,
+html.dark .word-learning-card em {
+  color: #087cff;
+}
+
+html.dark .word-learning-example,
+html.dark .score-answer-history {
+  color: #34516f;
+  border-color: #78cfee;
+}
+
+html.dark .word-learning-close {
+  color: #075f86;
+  text-shadow: 0 0 7px #00d9ff;
+}
+
+html.dark .word-learning-close:hover {
+  color: #e11d48;
+  text-shadow: 0 0 8px #fb7185;
+}
+
+html.dark .fixed.z-20.top-14 {
+  border: 1px solid #b9f5ff;
+  box-shadow: 0 0 7px #fff, 0 0 18px currentColor, 0 0 38px #00d9ff99;
+}
+
+html.dark .challenge-stopwatch,
+html.dark .time-attack-timer,
+html.dark .score-mode-status,
+html.dark .challenge-status {
+  text-shadow: 0 0 10px currentColor;
+}
+
+html.dark .challenge-heart-active {
+  color: #ff4d81;
+  filter: drop-shadow(0 0 4px #ff4d81);
+}
+
+html.dark .challenge-progress svg {
+  color: var(--neon-green);
+  filter: drop-shadow(0 0 4px var(--neon-green));
+}
+
+html.dark button.rounded-md.border-gray-400,
+html.dark button.rounded-md.border-indigo-400 {
+  border-color: var(--neon-cyan);
+  background: #091a35;
+  color: #b9f5ff;
+  box-shadow: 0 0 7px #00d9ff66;
+}
+
+html.dark button.rounded-md.border-gray-400:hover,
+html.dark button.rounded-md.border-indigo-400:hover {
+  background: #0d315d;
+  box-shadow: var(--glow-cyan);
+}
+
+/* Inline archive calendar inherits the modal's bright neon surface. */
+html.dark .react-datepicker {
+  background: transparent;
+  color: #183353;
+}
+
+html.dark .react-datepicker__day {
+  color: #183353;
+}
+
+html.dark .react-datepicker__day:hover,
+html.dark .react-datepicker__navigation:hover {
+  background: #c9f5ff;
+  box-shadow: 0 0 8px #00d9ff88;
+}
+
+html.dark .react-datepicker__day--selected,
+html.dark .react-datepicker__day--range-start,
+html.dark .react-datepicker__day--range-end {
+  background: #075f86;
+  color: white;
+  box-shadow: 0 0 9px #00d9ff;
+}
+
+html.dark .react-datepicker__day--outside-month {
+  color: #88a2b9;
+}
