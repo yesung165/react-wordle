@@ -338,14 +338,6 @@ html.dark {
   text-align: center;
 }
 
-.korean-ime-input {
-  position: fixed;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
 .korean-mode-message {
   color: #dc2626;
   font-weight: 700;
