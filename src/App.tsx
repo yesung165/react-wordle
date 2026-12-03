@@ -143,6 +143,10 @@ function App() {
   const [scoreDeadline, setScoreDeadline] = useState<number | null>(null)
   const [scoreAnswer, setScoreAnswer] = useState<string | null>(null)
   const [scoreAnswers, setScoreAnswers] = useState<string[]>([])
+  // Presentation mode can reveal the current answer without ending the game.
+  const [presentationAnswer, setPresentationAnswer] = useState<string | null>(
+    null
+  )
   const scoreSessionId = useRef(0)
   // number of boxes per row: the picked length in word length mode, otherwise the answer's length
   const currentWordLength =
@@ -652,6 +656,9 @@ function App() {
 
       if (guesses.length === MAX_CHALLENGES - 1) {
         if (gameMode === 'score') {
+          // Running out of guesses costs 200 points, but a score never drops
+          // below zero.
+          setScore((currentScore) => Math.max(0, currentScore - 200))
           setScoreIncorrectCount((count) => count + 1)
           const sessionId = scoreSessionId.current
           window.setTimeout(() => {
@@ -836,7 +843,7 @@ function App() {
             )}
           </div>
         )}
-        {/* give up button for every mode (korean mode has its own) */}
+        {/* Give up is available outside score mode (Korean mode has its own). */}
         {activeSolution &&
           !isGameWon &&
           !isGameLost &&
@@ -845,13 +852,30 @@ function App() {
           (gameMode !== 'challenge' ||
             (isChallengeStopwatchRunning && !isChallengeTransitioning)) &&
           (gameMode !== 'score' || (isScoreTimerRunning && !scoreAnswer)) && (
-            <div className="flex items-center justify-center">
+            <div className="flex flex-col items-center justify-center gap-2">
+              {gameMode !== 'score' && (
+                <button
+                  className="rounded-md border border-gray-400 px-3 py-1 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                  onClick={giveUp}
+                >
+                  Give Up
+                </button>
+              )}
               <button
-                className="rounded-md border border-gray-400 px-3 py-1 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
-                onClick={giveUp}
+                className="dark:hover:bg-indigo-950 rounded-md border border-indigo-400 px-3 py-1 text-sm text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300"
+                onClick={() => setPresentationAnswer(activeSolution)}
+                type="button"
               >
-                Give Up
+                Presentation
               </button>
+              {presentationAnswer === activeSolution && (
+                <p
+                  aria-live="polite"
+                  className="text-sm font-bold tracking-wider text-indigo-700 dark:text-indigo-300"
+                >
+                  Answer: {activeSolution}
+                </p>
+              )}
             </div>
           )}
         {gameMode === 'original' && !isLatestGame && (

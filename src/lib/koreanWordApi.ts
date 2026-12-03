@@ -9,6 +9,8 @@ import axios from 'axios'
 const KOREAN_DICTIONARY_API_URL = 'https://krdict.korean.go.kr/api/search'
 const REQUEST_TIMEOUT_MS = 20000
 const MAX_RANDOM_ATTEMPTS = 8
+const NOUN_PART_OF_SPEECH = '명사'
+const NOUN_PART_OF_SPEECH_CODE = 1
 const RANDOM_SEARCH_SEEDS = [
   '가',
   '나',
@@ -141,13 +143,22 @@ const parseDictionaryResponse = (xml: string): KoreanDictionaryItem[] => {
   })
 }
 
-const searchKoreanDictionary = async (query: string, num = 10) => {
+const searchKoreanDictionary = async (
+  query: string,
+  num = 10,
+  nounOnly = false
+) => {
   // A proxy is the production configuration: it keeps the issued dictionary
-  // key off the public React bundle. It must accept `q` and `num` query params
-  // and return the unmodified XML from the dictionary API.
+  // key off the public React bundle. It must accept `q`, `num`, and (when
+  // present) `pos` query params and return the unmodified XML from the
+  // dictionary API.
   if (proxyUrl) {
     const response = await axios.get<string>(proxyUrl, {
-      params: { q: query, num },
+      params: {
+        q: query,
+        num,
+        ...(nounOnly ? { pos: NOUN_PART_OF_SPEECH_CODE } : {}),
+      },
       responseType: 'text',
       timeout: REQUEST_TIMEOUT_MS,
     })
@@ -159,7 +170,14 @@ const searchKoreanDictionary = async (query: string, num = 10) => {
   if (!apiKey) throw createApiUnavailableError()
 
   const response = await axios.get<string>(KOREAN_DICTIONARY_API_URL, {
-    params: { key: apiKey, q: query, num, part: 'word', sort: 'popular' },
+    params: {
+      key: apiKey,
+      q: query,
+      num,
+      part: 'word',
+      sort: 'popular',
+      ...(nounOnly ? { pos: NOUN_PART_OF_SPEECH_CODE } : {}),
+    },
     responseType: 'text',
     timeout: REQUEST_TIMEOUT_MS,
   })
@@ -175,10 +193,17 @@ const randomSearchSeed = () =>
 // chooses one matching result at random.
 export const getRandomKoreanWord = async (length: number) => {
   for (let attempt = 0; attempt < MAX_RANDOM_ATTEMPTS; attempt += 1) {
-    const entries = await searchKoreanDictionary(randomSearchSeed(), 100)
+    const entries = await searchKoreanDictionary(
+      randomSearchSeed(),
+      100,
+      true
+    )
     rememberMeanings(entries)
     const candidates = entries.filter(
-      ({ word }) => isHangulWord(word) && Array.from(word).length === length
+      ({ word, partOfSpeech }) =>
+        partOfSpeech === NOUN_PART_OF_SPEECH &&
+        isHangulWord(word) &&
+        Array.from(word).length === length
     )
     if (candidates.length > 0) {
       return candidates[Math.floor(Math.random() * candidates.length)].word

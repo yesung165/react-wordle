@@ -63,6 +63,8 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
   const [meanings, setMeanings] = useState<KoreanMeaning[] | null>(null)
   const [isMeaningLoading, setIsMeaningLoading] = useState(false)
   const [hasMeaningError, setHasMeaningError] = useState(false)
+  const [isPresentationAnswerVisible, setIsPresentationAnswerVisible] =
+    useState(false)
   // true for IME_KEY_GRACE_MS after the IME finishes a syllable
   const imeJustEnded = useRef(false)
   // true when Enter was pressed while a syllable was still being typed
@@ -84,6 +86,7 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
     setIsGameWon(false)
     setIsGameLost(false)
     setHasGivenUp(false)
+    setIsPresentationAnswerVisible(false)
     setIsMeaningOpen(false)
     setIsLoadingWord(true)
     setWordLoadError(false)
@@ -109,7 +112,18 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
     void loadNewWord()
   }, [loadNewWord])
 
-  const focusIme = useCallback(() => imeInput.current?.focus(), [])
+  // The hidden input can retain an old selection after an on-screen key or a
+  // re-render. Korean IMEs then insert the next composed syllable at that
+  // selection (which made words such as "자기" appear as "기자"). Always
+  // append physical-keyboard input to the current text instead.
+  const focusIme = useCallback(() => {
+    const input = imeInput.current
+    if (!input) return
+
+    input.focus()
+    const end = input.value.length
+    input.setSelectionRange(end, end)
+  }, [])
 
   // show the answer's dictionary meanings
   const openMeaning = async () => {
@@ -196,11 +210,24 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
   useEffect(() => {
     const onWindowKeyDown = (event: KeyboardEvent) => {
       if (isInfoModalOpen || event.metaKey || event.ctrlKey) return
-      if (document.activeElement !== imeInput.current) focusIme()
+      const input = imeInput.current
+      if (!input) return
+
+      if (document.activeElement !== input) input.focus()
+
+      // Do this before the browser starts a new IME composition. A hidden
+      // input may keep a stale caret at index 0 even while focused; without
+      // this, the next syllable is inserted before the existing text.
+      // Never move it during an active composition, because that interrupts
+      // the syllable the IME is currently assembling.
+      if (!event.isComposing) {
+        const end = input.value.length
+        input.setSelectionRange(end, end)
+      }
     }
-    window.addEventListener('keydown', onWindowKeyDown)
-    return () => window.removeEventListener('keydown', onWindowKeyDown)
-  }, [focusIme, isInfoModalOpen])
+    window.addEventListener('keydown', onWindowKeyDown, true)
+    return () => window.removeEventListener('keydown', onWindowKeyDown, true)
+  }, [isInfoModalOpen])
 
   const statuses = useMemo(() => {
     const result: Record<string, CharStatus> = {}
@@ -291,16 +318,30 @@ export const KoreanMode = ({ onReturnToTitle }: Props) => {
       />
       {/* give up: end the game as a loss and show the answer */}
       {solution && !isInputBlocked && (
-        <button
-          className="korean-retry-button"
-          onClick={() => {
-            setHasGivenUp(true)
-            setIsGameLost(true)
-          }}
-          type="button"
-        >
-          포기하기
-        </button>
+        <div className="flex flex-col items-center gap-2">
+          <button
+            className="korean-retry-button"
+            onClick={() => {
+              setHasGivenUp(true)
+              setIsGameLost(true)
+            }}
+            type="button"
+          >
+            포기하기
+          </button>
+          <button
+            className="korean-retry-button"
+            onClick={() => setIsPresentationAnswerVisible(true)}
+            type="button"
+          >
+            발표용 정답 확인
+          </button>
+          {isPresentationAnswerVisible && (
+            <p className="korean-mode-message" role="status">
+              정답: {solution}
+            </p>
+          )}
+        </div>
       )}
       {message && <p className="korean-mode-message">{message}</p>}
       {solution && (
