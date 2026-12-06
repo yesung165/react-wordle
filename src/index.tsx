@@ -2,6 +2,7 @@ import './index.css'
 
 import React from 'react'
 import ReactDOM from 'react-dom'
+import { BrowserRouter } from 'react-router-dom'
 
 import App from './App'
 import { AlertProvider } from './context/AlertContext'
@@ -9,9 +10,12 @@ import reportWebVitals from './reportWebVitals'
 
 ReactDOM.render(
   <React.StrictMode>
-    <AlertProvider>
-      <App />
-    </AlertProvider>
+    {/* gives the app access to the URL (React Router) */}
+    <BrowserRouter>
+      <AlertProvider>
+        <App />
+      </AlertProvider>
+    </BrowserRouter>
   </React.StrictMode>,
   document.getElementById('root')
 )
