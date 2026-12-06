@@ -2,9 +2,10 @@ import './index.css'
 
 import React from 'react'
 import ReactDOM from 'react-dom'
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import App from './App'
+import { NotFound } from './components/NotFound'
 import { AlertProvider } from './context/AlertContext'
 import reportWebVitals from './reportWebVitals'
 
@@ -13,7 +14,11 @@ ReactDOM.render(
     {/* gives the app access to the URL (React Router) */}
     <BrowserRouter>
       <AlertProvider>
-        <App />
+        <Routes>
+          <Route path="/" element={<App />} />
+          {/* any other URL */}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
       </AlertProvider>
     </BrowserRouter>
   </React.StrictMode>,

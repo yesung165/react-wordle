@@ -885,3 +885,16 @@ html.dark .react-datepicker__day--range-end {
 html.dark .react-datepicker__day--outside-month {
   color: #88a2b9;
 }
+
+/* 404 page */
+.mode-title-screen .not-found-code {
+  margin: 0;
+  font-size: 4rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+html.dark .mode-title-screen .not-found-code {
+  color: #b9f5ff;
+  text-shadow: 0 0 5px #00d9ff, 0 0 15px #00d9ff;
+}
