@@ -6,8 +6,9 @@ import { format } from 'date-fns'
 import { default as GraphemeSplitter } from 'grapheme-splitter'
 import { useEffect, useRef, useState } from 'react'
 import Div100vh from 'react-div-100vh'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
+import { NotFound } from './components/NotFound'
 import { AlertContainer } from './components/alerts/AlertContainer'
 import { Grid } from './components/grid/Grid'
 import { Keyboard } from './components/keyboard/Keyboard'
@@ -59,6 +60,7 @@ import {
   unicodeLength,
 } from './lib/words'
 
+const WORD_LENGTH_OPTIONS = [4, 5, 6, 7] // choices in Word Length Mode (/length/:length)
 const CHALLENGE_WORD_LENGTHS = [3, 5, 7]
 const CHALLENGE_DIFFICULTIES = [1, 3, 5] as const
 const CHALLENGE_WINS_PER_STAGE = 3
@@ -68,6 +70,11 @@ const SCORE_MODE_WORD_LENGTH = 5
 
 function App() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const { length: lengthParam } = useParams() // only set on /length/:length
+  const lengthFromUrl = Number(lengthParam) // URL parameters are strings
+  const isValidLengthUrl =
+    lengthParam === undefined || WORD_LENGTH_OPTIONS.includes(lengthFromUrl)
   const isLatestGame = getIsLatestGame()
   const gameDate = getGameDate()
   const prefersDarkMode = window.matchMedia(
@@ -491,7 +498,8 @@ function App() {
     }
   }
 
-  const returnToTitle = () => {
+  // stop every timer and leave the game (runs whenever the URL becomes "/")
+  const stopGame = () => {
     setCountdown('')
     setIsTimerRunning(false)
     setIsChallengeStopwatchRunning(false)
@@ -500,6 +508,29 @@ function App() {
     scoreSessionId.current += 1
     setGameMode('title')
   }
+
+  // Home and Title buttons: going to "/" runs stopGame through the effect below
+  const returnToTitle = () => navigate('/')
+
+  // The URL decides which game runs. This also handles the browser's
+  // back/forward buttons and opening or refreshing a game's address.
+  useEffect(() => {
+    if (pathname === '/original') {
+      void startOriginalMode()
+    } else if (pathname === '/time-attack') {
+      void startTimeAttack()
+    } else if (pathname === '/challenge') {
+      startChallenge()
+    } else if (pathname === '/score') {
+      startScoreMode()
+    } else if (lengthParam !== undefined && isValidLengthUrl) {
+      void startWordLengthMode(lengthFromUrl)
+    } else {
+      stopGame()
+    }
+    // only when the address changes, not on every state change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname])
 
   const onChar = (value: string) => {
     if (
@@ -690,6 +721,11 @@ function App() {
     }
   }
 
+  // e.g. /length/9: not a length the game offers
+  if (!isValidLengthUrl) {
+    return <NotFound />
+  }
+
   if (gameMode === 'title') {
     return (
       <Div100vh>
@@ -708,10 +744,10 @@ function App() {
           {isWordLengthMenuOpen ? (
             <>
               <p>Choose a word length</p>
-              {[4, 5, 6, 7].map((length) => (
+              {WORD_LENGTH_OPTIONS.map((length) => (
                 <button
                   key={length}
-                  onClick={() => startWordLengthMode(length)}
+                  onClick={() => navigate(`/length/${length}`)}
                 >
                   {length} Letters
                 </button>
@@ -723,10 +759,16 @@ function App() {
           ) : (
             <>
               <p>Choose your game mode</p>
-              <button onClick={startOriginalMode}>Original Mode</button>
-              <button onClick={startTimeAttack}>Time Attack Mode</button>
-              <button onClick={startChallenge}>Challenge Mode</button>
-              <button onClick={startScoreMode}>Score Mode</button>
+              <button onClick={() => navigate('/original')}>
+                Original Mode
+              </button>
+              <button onClick={() => navigate('/time-attack')}>
+                Time Attack Mode
+              </button>
+              <button onClick={() => navigate('/challenge')}>
+                Challenge Mode
+              </button>
+              <button onClick={() => navigate('/score')}>Score Mode</button>
               <button onClick={() => navigate('/korean')}>Korean Mode</button>
               <button onClick={() => setIsWordLengthMenuOpen(true)}>
                 Word Length Mode

@@ -19,7 +19,13 @@ ReactDOM.render(
     <BrowserRouter>
       <AlertProvider>
         <Routes>
+          {/* App runs the English game modes; it reads the URL to pick one */}
           <Route path="/" element={<App />} />
+          <Route path="/original" element={<App />} />
+          <Route path="/time-attack" element={<App />} />
+          <Route path="/challenge" element={<App />} />
+          <Route path="/score" element={<App />} />
+          <Route path="/length/:length" element={<App />} />
           <Route path="/korean" element={<KoreanMode />} />
           {/* any other URL */}
           <Route path="*" element={<NotFound />} />
