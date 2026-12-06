@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import Div100vh from 'react-div-100vh'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -8,15 +7,6 @@ import { GAME_TITLE } from '../constants/strings'
 export const NotFound = () => {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-
-  // App is not rendered here, so apply the saved theme ourselves
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('theme')
-    const isDark = savedTheme
-      ? savedTheme === 'dark'
-      : window.matchMedia('(prefers-color-scheme: dark)').matches
-    document.documentElement.classList.toggle('dark', isDark)
-  }, [])
 
   return (
     <Div100vh>

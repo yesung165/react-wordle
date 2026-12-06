@@ -6,8 +6,12 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import App from './App'
 import { NotFound } from './components/NotFound'
+import { KoreanMode } from './components/korean/KoreanMode'
 import { AlertProvider } from './context/AlertContext'
+import { applySavedTheme } from './lib/theme'
 import reportWebVitals from './reportWebVitals'
+
+applySavedTheme()
 
 ReactDOM.render(
   <React.StrictMode>
@@ -16,6 +20,7 @@ ReactDOM.render(
       <AlertProvider>
         <Routes>
           <Route path="/" element={<App />} />
+          <Route path="/korean" element={<KoreanMode />} />
           {/* any other URL */}
           <Route path="*" element={<NotFound />} />
         </Routes>

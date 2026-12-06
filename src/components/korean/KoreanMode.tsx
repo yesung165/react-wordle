@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 import { MAX_CHALLENGES, REVEAL_TIME_MS } from '../../constants/settings'
 import {
@@ -20,15 +21,15 @@ import { KoreanGrid } from './KoreanGrid'
 import { KoreanKeyboard } from './KoreanKeyboard'
 import { KoreanMeaningModal } from './KoreanMeaningModal'
 
-type Props = { onReturnToTitle: () => void }
-
 const statusWeight: Record<CharStatus, number> = {
   absent: 0,
   present: 1,
   correct: 2,
 }
 
-export const KoreanMode = ({ onReturnToTitle }: Props) => {
+export const KoreanMode = () => {
+  const navigate = useNavigate()
+  const onReturnToTitle = () => navigate('/')
   const [isInfoModalOpen, setIsInfoModalOpen] = useState(false)
   const [solution, setSolution] = useState('')
   const [guesses, setGuesses] = useState<string[]>([])

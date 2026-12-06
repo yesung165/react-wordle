@@ -6,11 +6,11 @@ import { format } from 'date-fns'
 import { default as GraphemeSplitter } from 'grapheme-splitter'
 import { useEffect, useRef, useState } from 'react'
 import Div100vh from 'react-div-100vh'
+import { useNavigate } from 'react-router-dom'
 
 import { AlertContainer } from './components/alerts/AlertContainer'
 import { Grid } from './components/grid/Grid'
 import { Keyboard } from './components/keyboard/Keyboard'
-import { KoreanMode } from './components/korean/KoreanMode'
 import { WordLearningModal } from './components/learning/WordLearningModal'
 import { DatePickerModal } from './components/modals/DatePickerModal'
 import { InfoModal } from './components/modals/InfoModal'
@@ -67,6 +67,7 @@ const SCORE_MODE_TIME_MS = 180000
 const SCORE_MODE_WORD_LENGTH = 5
 
 function App() {
+  const navigate = useNavigate()
   const isLatestGame = getIsLatestGame()
   const gameDate = getGameDate()
   const prefersDarkMode = window.matchMedia(
@@ -104,7 +105,6 @@ function App() {
     | 'wordLength'
     | 'challenge'
     | 'score'
-    | 'korean'
   const [gameMode, setGameMode] = useState<GameMode>('title')
   const [activeSolution, setActiveSolution] = useState('')
   const [countdown, setCountdown] = useState('')
@@ -690,10 +690,6 @@ function App() {
     }
   }
 
-  if (gameMode === 'korean') {
-    return <KoreanMode onReturnToTitle={returnToTitle} />
-  }
-
   if (gameMode === 'title') {
     return (
       <Div100vh>
@@ -731,7 +727,7 @@ function App() {
               <button onClick={startTimeAttack}>Time Attack Mode</button>
               <button onClick={startChallenge}>Challenge Mode</button>
               <button onClick={startScoreMode}>Score Mode</button>
-              <button onClick={() => setGameMode('korean')}>Korean Mode</button>
+              <button onClick={() => navigate('/korean')}>Korean Mode</button>
               <button onClick={() => setIsWordLengthMenuOpen(true)}>
                 Word Length Mode
               </button>
